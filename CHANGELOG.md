@@ -1,5 +1,9 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v5 — 16/12/2026
+- Filtro **Responsabilidade** passa a aceitar mais de uma opção ao mesmo tempo, igual ao filtro Bloco (lista com caixas de marcar; “Todas” desmarca as demais).
+- Os outros filtros, a tabela, o pop-up e os gráficos ficaram iguais à v4.
+
 ## v4 — 16/12/2026
 - O detalhe do projeto abre em **pop-up** (janela sobre a página) em vez de abrir uma linha dentro da tabela. O pop-up mostra os valores do RF, a prontidão, a classificação e o campo de acompanhamento. Fecha no ✕, em “Fechar”, com Esc ou clicando fora. Os cartões de “Pontos de atenção” também abrem o pop-up.
 - A tabela de projetos **cabe na largura da tela, sem rolar para o lado** (testado em 1280, 1366 e 1600 px): Superintendência e Bloco numa coluna só, Projeto SAC junto da descrição e ponto focal com primeiro e último nome (nome completo ao passar o mouse e no pop-up). Abaixo de 1000 px a rolagem lateral volta.
