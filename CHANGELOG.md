@@ -1,5 +1,9 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v3 — 16/12/2026
+- Retirado o bloco “Observações (planilha)” do detalhe da linha da tabela. O detalhe mostra só a classificação e o acompanhamento.
+- A busca e a exportação CSV continuam usando a coluna Observações da planilha; o resto ficou igual à v2.
+
 ## v2 — 16/12/2026
 - Filtro **Bloco** passa a aceitar mais de um bloco ao mesmo tempo (lista com caixas de marcar; “Todos” desmarca os demais).
 - Clique na barra de um gráfico e o botão “Limpar” continuam funcionando com o filtro novo.

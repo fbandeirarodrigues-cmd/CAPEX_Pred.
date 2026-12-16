@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v2";
+  const VERSAO = "v3";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -453,8 +453,7 @@
         const a = E.acomp[r.id] || {};
         const meta = a.atualizado ? "Última atualização: " + new Date(a.atualizado).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
         html += `<tr class="detalhe"><td colspan="${nCols}"><div class="detalhe-grade">
-          <div><h4>Observações (planilha)</h4><p>${esc(r.obs || "—")}</p>
-            <h4 style="margin-top:8px">Classificação</h4><p>${esc([r.tipoProj, r.macro, r.grupo, r.categoria].filter(Boolean).join(" · "))}</p></div>
+          <div><h4>Classificação</h4><p>${esc([r.tipoProj, r.macro, r.grupo, r.categoria].filter(Boolean).join(" · "))}</p></div>
           <div><h4>Acompanhamento</h4><textarea data-acomp="${esc(r.id)}" placeholder="Registre o andamento deste projeto…">${esc(a.texto || "")}</textarea>
             <div class="meta-acomp">${esc(meta)}</div>
             <button class="btn-sec" type="button" data-salvar="${esc(r.id)}" style="margin-top:6px">Salvar acompanhamento</button></div>
