@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v3";
+  const VERSAO = "v4";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -416,57 +416,100 @@
   }
 
   // ---------- Tabela ----------
+  // [chave de ordenação, título, tipo, largura]. Tipo: t texto, n número, s situação.
   const COL_TAB = [
-    ["sup", "Sup.", "t"], ["bloco", "Bloco", "t"], ["sac", "Projeto SAC", "t"], ["desc", "Descrição", "t"],
-    ["aegea", "Tipo AEGEA", "t"], ["resp", "Resp. PEP", "t"], ["focal", "Ponto focal", "t"], ["prior", "Prior.", "t"],
-    ["rfAno", "RF " + "ANO", "n"], ["rfTri", "RF tri", "n"], ["rfSem", "RF 1º sem", "n"], ["h2", "RF 2º sem", "n"],
-    ["contratado", "Contratado", "s"], ["projEng", "Proj. eng.", "s"], ["desap", "Desapr.", "s"], ["lic", "Licenças", "s"],
+    ["sup", "Sup. / Bloco", "t", "78px"], ["sac", "Projeto", "t", ""], ["aegea", "Tipo AEGEA", "t", "10%"],
+    ["resp", "Resp. PEP", "t", "84px"], ["focal", "Ponto focal", "t", "9%"], ["prior", "Prior.", "t", "60px"],
+    ["rfAno", "RF ANO", "n", "82px"], ["rfTri", "RF tri", "n", "74px"], ["rfSem", "RF 1º sem", "n", "80px"], ["h2", "RF 2º sem", "n", "80px"],
+    ["contratado", "Contratado", "s", "106px"], ["projEng", "Proj. eng.", "s", "72px"], ["desap", "Desapr.", "s", "64px"], ["lic", "Licenças", "s", "64px"],
   ];
 
   function selo(v) { return `<span class="selo ${classeStatus(v)}">${esc(v || "vazio")}</span>`; }
+  const seloSup = (r) => `<span class="selo ${r.sup === "Leste" ? "leste" : "interior"}">${esc(r.sup)}</span>`;
+  function nomeCurto(n) {
+    const p = String(n || "").split(/\s+/).filter(Boolean);
+    return p.length > 2 ? p[0] + " " + p[p.length - 1] : n;
+  }
+  const blocoCurto = (b) => String(b || "").replace(/^bloco\s*/i, "B");
 
   function renderTabela() {
     if (!E.linhas.length) return;
     const L = filtradas();
     const { col, dir } = E.ordem;
     const tipo = (COL_TAB.find((c) => c[0] === col) || [])[2];
-    L.sort((a, b) => (tipo === "n" ? (a[col] - b[col]) : String(a[col]).localeCompare(String(b[col]), "pt-BR", { numeric: true })) * dir);
+    const chave = (r) => (col === "sup" ? r.sup + "|" + r.bloco : r[col]);
+    L.sort((a, b) => (tipo === "n" ? (a[col] - b[col]) : String(chave(a)).localeCompare(String(chave(b)), "pt-BR", { numeric: true })) * dir);
     $("#qtdTabela").textContent = L.length + " linha(s)";
+    $("#tabela colgroup").innerHTML = COL_TAB.map((c) => `<col${c[3] ? ` style="width:${c[3]}"` : ""}>`).join("");
     $("#tabela thead").innerHTML = "<tr>" + COL_TAB.map(([k, n, t]) => {
       const nome = k === "rfAno" ? "RF " + E.ano : n;
-      const seta = col === k ? `<span class="seta">${dir > 0 ? "▲" : "▼"}</span>` : "";
-      return `<th data-ordem="${k}" class="${t === "n" ? "num" : ""}">${esc(nome)} ${seta}</th>`;
+      const seta = col === k ? ` <span class="seta">${dir > 0 ? "▲" : "▼"}</span>` : "";
+      return `<th data-ordem="${k}" class="${t === "n" ? "num" : ""}">${esc(nome)}${seta}</th>`;
     }).join("") + "</tr>";
-    const nCols = COL_TAB.length;
     $("#tabela tbody").innerHTML = L.map((r) => {
       const temAcomp = E.acomp[r.id] && E.acomp[r.id].texto;
       const cels = COL_TAB.map(([k, , t]) => {
-        if (k === "desc") return `<td class="desc">${esc(r.desc)}${temAcomp ? ' <span class="marca-acomp" title="Tem acompanhamento">✎</span>' : ""}<div class="desc-sac">${esc(r.unidade)}</div></td>`;
-        if (k === "sup") return `<td><span class="selo ${r.sup === "Leste" ? "leste" : "interior"}">${esc(r.sup)}</span></td>`;
+        if (k === "sup") return `<td>${seloSup(r)}<div class="sub">${esc(blocoCurto(r.bloco))}</div></td>`;
+        if (k === "sac") return `<td class="proj"><b>${esc(r.sac)}</b>${temAcomp ? ' <span class="marca-acomp" title="Tem acompanhamento">✎</span>' : ""}<div>${esc(r.desc)}</div></td>`;
+        if (k === "focal") return `<td title="${esc(r.focal)}">${esc(nomeCurto(r.focal))}</td>`;
         if (k === "prior") return `<td>${/^grp/i.test(r.prior) ? `<span class="selo prior">${esc(r.prior)}</span>` : esc(r.prior)}</td>`;
         if (t === "n") return `<td class="num${r[k] < -0.5 ? " neg" : ""}" title="${esc(fmtBRL.format(r[k]))}">${fmtNum.format(r[k])}</td>`;
         if (t === "s") return `<td>${selo(r[k])}</td>`;
-        return `<td class="${k === "focal" ? "focal" : "nw"}">${esc(r[k])}</td>`;
+        return `<td>${esc(r[k])}</td>`;
       }).join("");
-      let html = `<tr class="linha" data-id="${esc(r.id)}">${cels}</tr>`;
-      if (E.aberto === r.id) {
-        const a = E.acomp[r.id] || {};
-        const meta = a.atualizado ? "Última atualização: " + new Date(a.atualizado).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
-        html += `<tr class="detalhe"><td colspan="${nCols}"><div class="detalhe-grade">
-          <div><h4>Classificação</h4><p>${esc([r.tipoProj, r.macro, r.grupo, r.categoria].filter(Boolean).join(" · "))}</p></div>
-          <div><h4>Acompanhamento</h4><textarea data-acomp="${esc(r.id)}" placeholder="Registre o andamento deste projeto…">${esc(a.texto || "")}</textarea>
-            <div class="meta-acomp">${esc(meta)}</div>
-            <button class="btn-sec" type="button" data-salvar="${esc(r.id)}" style="margin-top:6px">Salvar acompanhamento</button></div>
-        </div></td></tr>`;
-      }
-      return html;
+      return `<tr class="linha" data-id="${esc(r.id)}" title="Clique para ver o detalhe e o acompanhamento">${cels}</tr>`;
     }).join("");
     const tot = (k) => fmtNum.format(soma(L, (r) => r[k]));
     $("#tabela tfoot").innerHTML = "<tr>" + COL_TAB.map(([k, , t], i) => {
-      if (i === 0) return `<td colspan="1">Total</td>`;
+      if (i === 0) return `<td>Total</td>`;
       return t === "n" ? `<td class="num">${tot(k)}</td>` : "<td></td>";
     }).join("") + "</tr>";
   }
+
+  // ---------- Pop-up do projeto ----------
+  function abrirModal(id) {
+    const r = E.linhas.find((x) => x.id === id);
+    if (!r) return;
+    E.aberto = id;
+    const a = E.acomp[id] || {};
+    const meta = a.atualizado ? "Última atualização: " + new Date(a.atualizado).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
+    const campo = (rot, v) => `<div class="m-campo"><span>${esc(rot)}</span><b>${esc(v || "—")}</b></div>`;
+    const valor = (rot, v, sub) => `<div class="m-valor"><span>${esc(rot)}</span><b class="num">${fmtBRL.format(v)}</b>${sub ? `<em>${esc(sub)}</em>` : ""}</div>`;
+    $("#modalCaixa").innerHTML = `
+      <div class="m-topo">
+        <div>${seloSup(r)} <span class="m-sac">${esc(r.sac)}</span> ${/^grp/i.test(r.prior) ? `<span class="selo prior">${esc(r.prior)}</span>` : ""}
+          <h2 id="modalTitulo">${esc(r.desc)}</h2></div>
+        <button type="button" class="m-fechar" data-fechar aria-label="Fechar">✕</button>
+      </div>
+      <div class="m-valores">
+        ${valor("RF " + E.ano, r.rfAno)}
+        ${valor("RF 1º trimestre", r.rfTri, pct(r.rfTri, r.rfAno) + " do ano")}
+        ${valor("RF 1º semestre", r.rfSem, pct(r.rfSem, r.rfAno) + " do ano")}
+        ${valor("RF 2º semestre", r.h2, pct(r.h2, r.rfAno) + " do ano")}
+      </div>
+      <div class="m-prontidao">${PRONTIDAO.map(([k, n]) => `<div><span>${esc(n)}</span>${selo(r[k])}</div>`).join("")}</div>
+      <div class="m-campos">
+        ${campo("Bloco", r.bloco)}${campo("Unidade", r.unidade)}${campo("Projeto", r.projeto)}${campo("Ponto focal", r.focal)}
+        ${campo("Tipo de projeto", r.tipoProj)}${campo("Tipo macro", r.macro)}${campo("Tipo AEGEA", r.aegea)}${campo("Responsabilidade PEP", r.resp)}
+        ${campo("Grupo classificação", r.grupo)}${campo("Categoria", r.categoria)}
+      </div>
+      <h4>Acompanhamento</h4>
+      <textarea data-acomp="${esc(id)}" placeholder="Registre o andamento deste projeto…">${esc(a.texto || "")}</textarea>
+      <div class="m-rodape">
+        <span class="meta-acomp">${esc(meta)}</span>
+        <span><button class="btn-limpar" type="button" data-fechar>Fechar</button>
+        <button class="btn-sec" type="button" data-salvar="${esc(id)}">Salvar acompanhamento</button></span>
+      </div>`;
+    $("#modal").hidden = false;
+    document.body.classList.add("modal-aberto");
+    $("#modalCaixa textarea").focus();
+  }
+  function fecharModal() {
+    $("#modal").hidden = true;
+    document.body.classList.remove("modal-aberto");
+    E.aberto = null;
+  }
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#modal").hidden) fecharModal(); });
 
   async function salvarAcomp(id) {
     const ta = document.querySelector(`textarea[data-acomp="${CSS.escape(id)}"]`);
@@ -487,6 +530,10 @@
         aviso("Acompanhamento salvo só neste navegador. Conecte a pasta para compartilhar.", false);
       }
       renderTabela();
+      if (E.aberto === id) {
+        const m = $("#modalCaixa .meta-acomp");
+        if (m) m.textContent = "Salvo · " + new Date(agora).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+      }
     } catch (e) {
       aviso("Não foi possível gravar: " + (e.message || e), true);
     }
@@ -544,13 +591,12 @@
   $("#btnLimpar").addEventListener("click", () => { E.filtros = {}; E.busca = ""; $("#busca").value = ""; montaFiltros(); render(); });
   $("#btnCsv").addEventListener("click", exportaCsv);
   document.addEventListener("click", (ev) => {
+    if (ev.target.closest("[data-fechar]") || ev.target.id === "modal") { fecharModal(); return; }
     const c = ev.target.closest("[data-clique]");
     if (c) { const [k, ...v] = c.dataset.clique.split("|"); setFiltro(k, v.join("|")); return; }
     const ab = ev.target.closest("[data-abrir]");
     if (ab) {
-      E.aberto = ab.dataset.abrir; renderTabela();
-      const tr = document.querySelector(`tr.linha[data-id="${CSS.escape(E.aberto)}"]`);
-      if (tr) tr.scrollIntoView({ behavior: "smooth", block: "center" });
+      abrirModal(ab.dataset.abrir);
       return;
     }
     const sv = ev.target.closest("[data-salvar]");
@@ -562,7 +608,7 @@
       renderTabela(); return;
     }
     const tr = ev.target.closest("tr.linha");
-    if (tr) { E.aberto = E.aberto === tr.dataset.id ? null : tr.dataset.id; renderTabela(); }
+    if (tr) { abrirModal(tr.dataset.id); }
   });
 
   $("#btnPasta").addEventListener("click", async () => {

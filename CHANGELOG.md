@@ -1,5 +1,11 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v4 — 16/12/2026
+- O detalhe do projeto abre em **pop-up** (janela sobre a página) em vez de abrir uma linha dentro da tabela. O pop-up mostra os valores do RF, a prontidão, a classificação e o campo de acompanhamento. Fecha no ✕, em “Fechar”, com Esc ou clicando fora. Os cartões de “Pontos de atenção” também abrem o pop-up.
+- A tabela de projetos **cabe na largura da tela, sem rolar para o lado** (testado em 1280, 1366 e 1600 px): Superintendência e Bloco numa coluna só, Projeto SAC junto da descrição e ponto focal com primeiro e último nome (nome completo ao passar o mouse e no pop-up). Abaixo de 1000 px a rolagem lateral volta.
+- Corrigido: o selo “vazio” das colunas de situação aparecia mais abaixo que os outros.
+- A ordenação por coluna, os filtros, os gráficos, a exportação CSV e a gravação do acompanhamento ficaram iguais à v3.
+
 ## v3 — 16/12/2026
 - Retirado o bloco “Observações (planilha)” do detalhe da linha da tabela. O detalhe mostra só a classificação e o acompanhamento.
 - A busca e a exportação CSV continuam usando a coluna Observações da planilha; o resto ficou igual à v2.
