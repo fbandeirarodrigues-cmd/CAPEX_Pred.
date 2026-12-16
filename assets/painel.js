@@ -2,10 +2,11 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v5";
+  const VERSAO = "v6";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
+  const PASTA_ALVO = "Planejamento Leste - 2027"; // pasta onde o acompanhamento deve ser gravado
 
   // ---------- Utilidades ----------
   const $ = (s, el) => (el || document).querySelector(s);
@@ -136,7 +137,12 @@
     E.arquivos = planilhas;
     E.gravavel = r.gravavel;
     E.pastaNome = r.pasta;
+    // Acompanhamentos gravados antes numa subpasta (ex.: quando a pasta conectada era "2027_CAPEX").
+    E.jsonsSub = r.arquivos.filter((a) => a.nome.toLowerCase().endsWith("/" + ARQ_ACOMP));
     $("#btnAlt").hidden = true;
+    if (!pastaCerta()) {
+      aviso("Pasta conectada: “" + r.pasta + "”. O acompanhamento é gravado nela. Para gravar em “" + PASTA_ALVO + "”, clique em “Conectar pasta” e escolha essa pasta.", true);
+    }
     if (!planilhas.length) {
       aviso("A pasta “" + r.pasta + "” não tem planilhas .xlsx. Confira se escolheu “Planejamento Leste - 2027”.", true);
       return;
@@ -161,10 +167,32 @@
     }
   }
 
+  const pastaCerta = () => norm(E.pastaNome) === norm(PASTA_ALVO);
+
+  // Junta dois conjuntos de acompanhamento; em conflito fica o mais recente.
+  function juntaAcomp(base, extra) {
+    for (const [id, v] of Object.entries(extra || {})) {
+      if (!base[id] || String((v && v.atualizado) || "") > String(base[id].atualizado || "")) base[id] = v;
+    }
+    return base;
+  }
+
   async function carregaAcompanhamento() {
     E.acomp = {};
+    E.acompMigrar = {};
     if (pasta && pasta.handleAtual) {
       try { E.acomp = (await pasta.lerJson(ARQ_ACOMP)) || {}; } catch (e) { aviso("Não foi possível ler " + ARQ_ACOMP + ": " + e.message, true); }
+      for (const item of E.jsonsSub || []) {
+        try {
+          const txt = new TextDecoder().decode(await pasta.lerConteudo(item));
+          if (txt.trim()) juntaAcomp(E.acompMigrar, JSON.parse(txt));
+        } catch (e) { /* arquivo antigo ilegível: ignora */ }
+      }
+      const novos = Object.keys(E.acompMigrar).filter((id) => !E.acomp[id] || (E.acompMigrar[id].atualizado || "") > (E.acomp[id].atualizado || ""));
+      if (novos.length) {
+        juntaAcomp(E.acomp, E.acompMigrar);
+        aviso(novos.length + " acompanhamento(s) encontrados em " + E.jsonsSub.map((a) => a.nome).join(", ") + ". Eles entram no arquivo da pasta “" + E.pastaNome + "” no próximo salvamento.", false);
+      } else E.acompMigrar = {};
     } else {
       try { E.acomp = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}"); } catch (e) { E.acomp = {}; }
     }
@@ -174,7 +202,11 @@
 
   function atualizaStatusGravacao() {
     const el = $("#statusGravacao");
-    if (pasta && pasta.handleAtual) el.textContent = "Acompanhamento salvo na pasta “" + (E.pastaNome || "") + "”";
+    el.classList.toggle("alerta", !!(pasta && pasta.handleAtual) && !pastaCerta());
+    if (pasta && pasta.handleAtual) {
+      el.textContent = "Acompanhamento gravado em “" + (E.pastaNome || "") + "/" + ARQ_ACOMP + "”" +
+        (pastaCerta() ? "" : " · para gravar em “" + PASTA_ALVO + "”, conecte essa pasta");
+    }
     else el.textContent = "Acompanhamento salvo só neste navegador (conecte a pasta para compartilhar)";
   }
 
@@ -517,11 +549,16 @@
     const texto = ta.value.trim();
     const agora = new Date().toISOString();
     const r = E.linhas.find((x) => x.id === id) || {};
-    const altera = (d) => { d[id] = { texto, atualizado: agora, descricao: r.desc || "" }; if (!texto) delete d[id]; };
+    const altera = (d) => {
+      juntaAcomp(d, E.acompMigrar); // traz o que estava na subpasta
+      d[id] = { texto, atualizado: agora, descricao: r.desc || "" };
+      if (!texto) delete d[id];
+    };
     try {
       if (pasta && pasta.handleAtual) {
         E.acomp = await pasta.atualizarJson(ARQ_ACOMP, altera);
-        aviso("Acompanhamento gravado em " + ARQ_ACOMP + " na pasta.");
+        E.acompMigrar = {};
+        aviso("Acompanhamento gravado em “" + E.pastaNome + "/" + ARQ_ACOMP + "”.");
       } else {
         const d = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}");
         altera(d);

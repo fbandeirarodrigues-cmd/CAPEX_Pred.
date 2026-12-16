@@ -1,5 +1,10 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v6 — 16/12/2026
+- O acompanhamento deve ser gravado em **Planejamento Leste - 2027/capex2027_acompanhamento.json**. O painel mostra o caminho exato onde está gravando e, se a pasta conectada for outra (ex.: a subpasta “2027_CAPEX”), mostra um aviso em laranja pedindo para conectar “Planejamento Leste - 2027”.
+- Ao conectar “Planejamento Leste - 2027”, a planilha continua sendo lida da subpasta, e os acompanhamentos já gravados numa subpasta são trazidos para o arquivo da pasta principal no próximo salvamento (em conflito, fica o mais recente). O arquivo antigo da subpasta não é apagado.
+- Tabela, pop-up, filtros e gráficos ficaram iguais à v5.
+
 ## v5 — 16/12/2026
 - Filtro **Responsabilidade** passa a aceitar mais de uma opção ao mesmo tempo, igual ao filtro Bloco (lista com caixas de marcar; “Todas” desmarca as demais).
 - Os outros filtros, a tabela, o pop-up e os gráficos ficaram iguais à v4.
