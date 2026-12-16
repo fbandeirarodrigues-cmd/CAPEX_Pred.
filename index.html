@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel CAPEX 2027 · Leste e Interior</title>
+<link rel="stylesheet" href="assets/painel.css?v=1">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-linha">
+    <div>
+      <div class="eyebrow">Águas do Rio · Planejamento Leste</div>
+      <h1>Painel CAPEX <span id="anoTitulo">2027</span> · Leste e Interior</h1>
+      <div class="fonte" id="fonte">Nenhuma base carregada</div>
+    </div>
+    <div class="topo-acoes">
+      <button id="btnPasta" class="btn-topo" type="button" title="Escolha a pasta “Planejamento Leste - 2027” no OneDrive">📁 Conectar pasta</button>
+      <button id="btnAlt" class="btn-topo" type="button" hidden title="Lê a pasta sem gravar (Firefox, celular)">Modo alternativo</button>
+      <label class="btn-topo" title="Abrir a planilha direto, sem conectar pasta">📄 Abrir planilha<input id="inpArquivo" type="file" accept=".xlsx,.xls" hidden></label>
+      <select id="selArquivo" class="sel-topo" hidden title="Planilha da pasta"></select>
+      <span class="versao">v1</span>
+    </div>
+  </div>
+  <div class="dica-pasta">Pasta esperada: <b>OneDrive › Planejamento Leste - 2027</b>. Na primeira vez, clique em “Conectar pasta”, escolha essa pasta e marque “Permitir em todas as visitas”.</div>
+</header>
+
+<div id="aviso" class="aviso" hidden></div>
+
+<main>
+  <section id="vazio" class="vazio">
+    <h2>Conecte a pasta para carregar o CAPEX</h2>
+    <p>O painel lê a planilha <b>Capex_Ano_2027_LesteInterior.xlsx</b> direto da pasta <b>Planejamento Leste - 2027</b> no seu OneDrive. Nada é enviado para a internet: a leitura acontece no seu navegador.</p>
+    <ol>
+      <li>Clique em <b>📁 Conectar pasta</b> e escolha a pasta <b>Planejamento Leste - 2027</b>.</li>
+      <li>Quando o Chrome/Edge perguntar, escolha <b>Permitir em todas as visitas</b>. Nas próximas vezes a pasta abre sozinha.</li>
+      <li>Atualizou a planilha? Recarregue a página (F5).</li>
+    </ol>
+  </section>
+
+  <div id="conteudo" hidden>
+    <section class="filtros" aria-label="Filtros">
+      <label>Superintendência<select data-filtro="sup"></select></label>
+      <label>Bloco<select data-filtro="bloco"></select></label>
+      <label>Tipo Macro<select data-filtro="macro"></select></label>
+      <label>Tipo AEGEA<select data-filtro="aegea"></select></label>
+      <label>Responsabilidade<select data-filtro="resp"></select></label>
+      <label>Ponto focal<select data-filtro="focal"></select></label>
+      <label>Prioritário<select data-filtro="priorFaixa"></select></label>
+      <label class="busca">Buscar<input id="busca" type="search" placeholder="projeto, SAC, descrição…"></label>
+      <button id="btnLimpar" class="btn-limpar" type="button">Limpar</button>
+    </section>
+
+    <section class="kpis" id="kpis"></section>
+
+    <section class="grade2">
+      <article class="cartao">
+        <h3>Cadência do RF <span class="ano"></span> por superintendência</h3>
+        <p class="nota">1º trimestre, 2º trimestre (RF 1º sem. − RF tri) e 2º semestre (RF ano − RF 1º sem.).</p>
+        <div id="grafCadencia"></div>
+      </article>
+      <article class="cartao">
+        <h3>RF <span class="ano"></span> por Tipo AEGEA</h3>
+        <p class="nota">Barras empilhadas: Leste e Interior. Valor total à direita.</p>
+        <div id="grafAegea"></div>
+      </article>
+    </section>
+
+    <section class="grade2">
+      <article class="cartao">
+        <h3>Prontidão dos projetos (peso pelo RF <span class="ano"></span>)</h3>
+        <p class="nota">Quanto do RF está em cada situação de contratação, projeto de engenharia, desapropriação e licenças, como está na planilha.</p>
+        <div id="grafProntidao"></div>
+      </article>
+      <article class="cartao">
+        <h3>RF <span class="ano"></span> por ponto focal</h3>
+        <p class="nota">Clique numa barra para filtrar.</p>
+        <div id="grafFocal"></div>
+      </article>
+    </section>
+
+    <section class="cartao" id="secAtencao">
+      <h3>Pontos de atenção</h3>
+      <p class="nota">Projetos com RF <span class="ano"></span> ≥ R$ 1 mi sem contratação (“Não” ou vazio) ou com mais de 80% do RF no 2º semestre.</p>
+      <div id="listaAtencao"></div>
+    </section>
+
+    <section class="cartao">
+      <div class="tabela-topo">
+        <h3>Projetos <span id="qtdTabela" class="selo-info"></span></h3>
+        <div class="tabela-acoes">
+          <span id="statusGravacao" class="status-gravacao"></span>
+          <button id="btnCsv" class="btn-sec" type="button">⬇ Exportar CSV</button>
+        </div>
+      </div>
+      <div class="tabela-rolagem">
+        <table id="tabela">
+          <thead></thead>
+          <tbody></tbody>
+          <tfoot></tfoot>
+        </table>
+      </div>
+      <p class="nota">Clique numa linha para ver as observações e registrar o acompanhamento. O acompanhamento é gravado em <b>capex2027_acompanhamento.json</b> dentro da pasta conectada, para quem usa a mesma pasta.</p>
+    </section>
+  </div>
+</main>
+
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+<script src="assets/xlsx.full.min.js"></script>
+<script src="assets/pasta-conectada.js?v=1"></script>
+<script src="assets/painel.js?v=1"></script>
+</body>
+</html>

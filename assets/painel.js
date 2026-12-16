@@ -1,0 +1,560 @@
+/* Painel CAPEX · Leste e Interior — lê a planilha de CAPEX da pasta conectada (OneDrive). */
+(function () {
+  "use strict";
+
+  const VERSAO = "v1";
+  const ESCOPO = "capex_pred";
+  const ARQ_ACOMP = "capex2027_acompanhamento.json";
+  const LIMITE_ATENCAO = 1e6;
+
+  // ---------- Utilidades ----------
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  const fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const fmtNum = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+  const fmtPct = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+  function fmtMi(v) {
+    const a = Math.abs(v);
+    if (a >= 1e6) return "R$ " + (v / 1e6).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " mi";
+    if (a >= 1e3) return "R$ " + (v / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 0 }) + " mil";
+    return fmtBRL.format(v);
+  }
+  const pct = (a, b) => (b ? fmtPct.format(a / b) : "—");
+  const soma = (arr, f) => arr.reduce((s, x) => s + (f(x) || 0), 0);
+  function titulo(s) {
+    return String(s).toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  }
+
+  // ---------- Colunas da planilha (casadas pelo nome, sem acento/caixa) ----------
+  const COLS = {
+    bloco: ["bloco"], empresa: ["empresa"], supGer: ["superintendencia gerencial"], supCons: ["superintendencia consolidada"],
+    sup: ["superintendencia"], unidade: ["unidade"], projeto: ["projeto"], sac: ["projeto sac"], desc: ["descricao"],
+    tipoProj: ["tipo de projeto"], macro: ["tipo macro"], aegea: ["tipo aegea"], resp: ["responsabilidade pep"],
+    grupo: ["grupo classificacao"], focal: ["ponto focal gerencial", "ponto focal"], categoria: ["categoria de projeto"],
+    prior: ["prioritario?", "prioritario"], rfTri: ["rf tri", "rf 1 tri", "rf 1º tri"], rfSem: ["rf 1 sem.", "rf 1 sem", "rf 1º sem."],
+    contratado: ["contratado"], projEng: ["projeto engenharia"], desap: ["desapropriacao"], lic: ["licencas"], obs: ["observacoes"],
+  };
+  const PRONTIDAO = [
+    ["contratado", "Contratado"], ["projEng", "Projeto de engenharia"], ["desap", "Desapropriação"], ["lic", "Licenças"],
+  ];
+
+  function lerPlanilha(buffer) {
+    const wb = XLSX.read(buffer, { type: "array" });
+    // Escolhe a aba que tem a coluna RF <ano> (a primeira, se nenhuma tiver).
+    let melhor = null;
+    for (const nome of wb.SheetNames) {
+      const m = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, defval: null, raw: true });
+      const iCab = m.findIndex((l) => l && l.some((c) => /^rf\s*20\d\d$/.test(norm(c))));
+      if (iCab >= 0) { melhor = { nome, m, iCab }; break; }
+      if (!melhor) melhor = { nome, m, iCab: 0 };
+    }
+    return converterMatriz(melhor.m, melhor.iCab);
+  }
+
+  function converterMatriz(m, iCab) {
+    const cab = (m[iCab] || []).map(norm);
+    const idx = {};
+    for (const [k, nomes] of Object.entries(COLS)) idx[k] = cab.findIndex((c) => nomes.includes(c));
+    const iAno = cab.findIndex((c) => /^rf\s*20\d\d$/.test(c));
+    if (iAno < 0) throw new Error("A planilha não tem a coluna “RF <ano>” (ex.: RF 2027).");
+    const ano = cab[iAno].replace(/\D/g, "");
+    const faltando = ["sup", "desc", "rfTri", "rfSem"].filter((k) => idx[k] < 0);
+    if (faltando.length) throw new Error("Colunas não encontradas na planilha: " + faltando.join(", "));
+
+    const v = (l, k) => (idx[k] >= 0 ? l[idx[k]] : null);
+    const n = (x) => (typeof x === "number" ? x : x == null || x === "" ? 0 : Number(String(x).replace(/\./g, "").replace(",", ".")) || 0);
+    const txt = (x) => (x == null ? "" : String(x).trim());
+
+    const linhas = [];
+    for (let i = iCab + 1; i < m.length; i++) {
+      const l = m[i];
+      if (!l || l.every((c) => c == null || c === "")) continue;
+      if (!txt(v(l, "desc")) && !txt(v(l, "sac"))) continue;
+      const r = {};
+      for (const k of Object.keys(COLS)) r[k] = txt(v(l, k));
+      r.rfAno = n(l[iAno]); r.rfTri = n(v(l, "rfTri")); r.rfSem = n(v(l, "rfSem"));
+      r.supOriginal = r.sup;
+      r.sup = r.sup ? titulo(r.sup) : "(sem superintendência)";
+      r.focalOriginal = r.focal;
+      r.prior = r.prior || "";
+      r.priorFaixa = /^grp/i.test(r.prior) ? "Prioritário (GRP)" : "Não prioritário";
+      for (const [k] of PRONTIDAO) r[k] = r[k] || "";
+      r.id = r.sac || r.projeto + "|" + r.unidade + "|" + i;
+      r.q2 = r.rfSem - r.rfTri;
+      r.h2 = r.rfAno - r.rfSem;
+      linhas.push(r);
+    }
+    // Ponto focal: junta variações de caixa ("SIlva" × "Silva") na grafia mais comum.
+    const grafias = {};
+    for (const r of linhas) {
+      const k = norm(r.focal);
+      grafias[k] = grafias[k] || {};
+      grafias[k][r.focal] = (grafias[k][r.focal] || 0) + 1;
+    }
+    for (const r of linhas) {
+      const g = grafias[norm(r.focal)];
+      r.focal = Object.keys(g).sort((a, b) => g[b] - g[a])[0] || "(sem ponto focal)";
+    }
+    return { ano, linhas };
+  }
+
+  // ---------- Estado ----------
+  const E = {
+    ano: "2027", linhas: [], filtros: {}, busca: "", ordem: { col: "rfAno", dir: -1 },
+    aberto: null, acomp: {}, origem: null, arquivos: [], gravavel: false,
+  };
+
+  // ---------- Avisos ----------
+  let tAviso;
+  function aviso(texto, erro) {
+    const el = $("#aviso");
+    el.textContent = texto;
+    el.className = "aviso" + (erro ? " erro" : "");
+    el.hidden = false;
+    clearTimeout(tAviso);
+    tAviso = setTimeout(() => { el.hidden = true; }, erro ? 15000 : 7000);
+  }
+
+  // ---------- Pasta conectada ----------
+  const pasta = typeof criaPastaConectada === "function"
+    ? criaPastaConectada({ escopo: ESCOPO, extensoes: [".xlsx", ".xls", ".json"] })
+    : null;
+  if (pasta) pasta.aoAvisar = aviso;
+
+  function escolheArquivoPadrao(lista) {
+    const cand = lista.filter((a) => /capex/i.test(a.nome));
+    const base = cand.length ? cand : lista;
+    const doAno = base.filter((a) => /2027/.test(a.nome));
+    const pool = doAno.length ? doAno : base;
+    return pool.slice().sort((a, b) => (b.modificado || 0) - (a.modificado || 0))[0];
+  }
+
+  async function aoConectar(r) {
+    const planilhas = r.arquivos.filter((a) => /\.xlsx?$/i.test(a.nome));
+    E.arquivos = planilhas;
+    E.gravavel = r.gravavel;
+    E.pastaNome = r.pasta;
+    $("#btnAlt").hidden = true;
+    if (!planilhas.length) {
+      aviso("A pasta “" + r.pasta + "” não tem planilhas .xlsx. Confira se escolheu “Planejamento Leste - 2027”.", true);
+      return;
+    }
+    const sel = $("#selArquivo");
+    const padrao = escolheArquivoPadrao(planilhas);
+    sel.innerHTML = planilhas.map((a, i) => `<option value="${i}"${a === padrao ? " selected" : ""}>${esc(a.nome)}</option>`).join("");
+    sel.hidden = planilhas.length < 2;
+    await carregaDaPasta(padrao);
+    await carregaAcompanhamento();
+  }
+
+  async function carregaDaPasta(item) {
+    try {
+      const buf = await pasta.lerConteudo(item);
+      aplicaBase(lerPlanilha(buf), {
+        tipo: "pasta", nome: item.nome, pasta: E.pastaNome,
+        modificado: item.modificado || (item.arquivo && new Date(item.arquivo.lastModified)),
+      });
+    } catch (e) {
+      aviso("Erro ao ler “" + item.nome + "”: " + (e.message || e), true);
+    }
+  }
+
+  async function carregaAcompanhamento() {
+    E.acomp = {};
+    if (pasta && pasta.handleAtual) {
+      try { E.acomp = (await pasta.lerJson(ARQ_ACOMP)) || {}; } catch (e) { aviso("Não foi possível ler " + ARQ_ACOMP + ": " + e.message, true); }
+    } else {
+      try { E.acomp = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}"); } catch (e) { E.acomp = {}; }
+    }
+    atualizaStatusGravacao();
+    renderTabela();
+  }
+
+  function atualizaStatusGravacao() {
+    const el = $("#statusGravacao");
+    if (pasta && pasta.handleAtual) el.textContent = "Acompanhamento salvo na pasta “" + (E.pastaNome || "") + "”";
+    else el.textContent = "Acompanhamento salvo só neste navegador (conecte a pasta para compartilhar)";
+  }
+
+  // ---------- Carregar base ----------
+  function aplicaBase(base, origem) {
+    E.ano = base.ano;
+    E.linhas = base.linhas;
+    E.origem = origem;
+    E.filtros = {};
+    E.busca = "";
+    $("#busca").value = "";
+    $("#vazio").hidden = true;
+    $("#conteudo").hidden = false;
+    $("#anoTitulo").textContent = E.ano;
+    $$(".ano").forEach((el) => (el.textContent = E.ano));
+    document.title = "Painel CAPEX " + E.ano + " · Leste e Interior";
+    const quando = origem.modificado ? " · atualizada em " + origem.modificado.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
+    const onde = origem.tipo === "pasta" ? "Pasta “" + origem.pasta + "” › " : origem.tipo === "embutido" ? "Cópia embutida › " : "Arquivo › ";
+    $("#fonte").textContent = onde + origem.nome + quando + " · " + E.linhas.length + " linhas";
+    montaFiltros();
+    render();
+  }
+
+  // ---------- Filtros ----------
+  const ROT_FILTRO = { sup: "Todas", bloco: "Todos", macro: "Todos", aegea: "Todos", resp: "Todas", focal: "Todos", priorFaixa: "Todos" };
+  function montaFiltros() {
+    for (const sel of $$("[data-filtro]")) {
+      const k = sel.dataset.filtro;
+      const valores = [...new Set(E.linhas.map((r) => r[k] || "(vazio)"))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+      sel.innerHTML = `<option value="">${ROT_FILTRO[k] || "Todos"}</option>` + valores.map((v) => `<option>${esc(v)}</option>`).join("");
+      sel.value = E.filtros[k] || "";
+      sel.classList.toggle("ativo", !!E.filtros[k]);
+    }
+  }
+  function filtradas() {
+    const b = norm(E.busca);
+    return E.linhas.filter((r) => {
+      for (const [k, v] of Object.entries(E.filtros)) if (v && (r[k] || "(vazio)") !== v) return false;
+      if (b && !norm([r.projeto, r.sac, r.desc, r.unidade, r.focal, r.obs, r.tipoProj].join(" ")).includes(b)) return false;
+      return true;
+    });
+  }
+  function setFiltro(k, v) {
+    E.filtros[k] = E.filtros[k] === v ? "" : v;
+    montaFiltros();
+    render();
+  }
+
+  // ---------- Tooltip ----------
+  const tip = $("#tooltip");
+  document.addEventListener("mousemove", (ev) => {
+    const alvo = ev.target.closest && ev.target.closest("[data-tip]");
+    if (!alvo) { tip.hidden = true; return; }
+    tip.innerHTML = alvo.dataset.tip;
+    tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = ev.clientX + 14, y = ev.clientY + 14;
+    if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+    if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  });
+
+  // ---------- Render ----------
+  function render() {
+    const L = filtradas();
+    renderKpis(L);
+    renderCadencia(L);
+    renderAegea(L);
+    renderProntidao(L);
+    renderFocal(L);
+    renderAtencao(L);
+    renderTabela();
+  }
+
+  function renderKpis(L) {
+    const ano = soma(L, (r) => r.rfAno), tri = soma(L, (r) => r.rfTri), sem = soma(L, (r) => r.rfSem);
+    const prior = soma(L.filter((r) => r.priorFaixa.startsWith("Prioritário")), (r) => r.rfAno);
+    const semContr = L.filter((r) => ["nao", ""].includes(norm(r.contratado)) && r.rfAno > 0);
+    const vSemContr = soma(semContr, (r) => r.rfAno);
+    const nProj = new Set(L.map((r) => r.projeto)).size;
+    const k = [
+      ["RF " + E.ano, fmtMi(ano), L.length + " linhas · " + nProj + " projetos", ""],
+      ["RF 1º trimestre", fmtMi(tri), pct(tri, ano) + " do RF " + E.ano, ""],
+      ["RF 1º semestre", fmtMi(sem), pct(sem, ano) + " do RF " + E.ano, ""],
+      ["RF 2º semestre", fmtMi(ano - sem), pct(ano - sem, ano) + " do RF " + E.ano, ""],
+      ["Em projetos prioritários (GRP)", fmtMi(prior), pct(prior, ano) + " do RF " + E.ano, ""],
+      ["Sem contratação (“Não” ou vazio)", fmtMi(vSemContr), semContr.length + " linhas · " + pct(vSemContr, ano) + " do RF", vSemContr > 0 ? "alerta" : ""],
+    ];
+    $("#kpis").innerHTML = k.map(([r, v, s, c]) =>
+      `<div class="kpi ${c}"><div class="kpi-rotulo">${esc(r)}</div><div class="kpi-valor">${esc(v)}</div><div class="kpi-sub">${esc(s)}</div></div>`
+    ).join("");
+    // valor exato no title
+    const exatos = [ano, tri, sem, ano - sem, prior, vSemContr];
+    $$(".kpi-valor", $("#kpis")).forEach((el, i) => (el.title = fmtBRL.format(exatos[i])));
+  }
+
+  function linhaBarra({ rotulo, segs, total, max, clique, tipRot }) {
+    const largura = max > 0 ? Math.max(0, (total / max) * 100) : 0;
+    const segHtml = segs.filter((s) => s.v > 0).map((s) => {
+      const w = total > 0 ? (s.v / total) * 100 : 0;
+      const tipTxt = `<b>${esc(tipRot || rotulo)}</b><br>${esc(s.nome)}: ${fmtBRL.format(s.v)} (${pct(s.v, total)})`;
+      return `<div class="seg ${s.classe || ""}" style="flex:${w} 0 0;background:${s.cor || ""}" data-tip="${esc(tipTxt)}"></div>`;
+    }).join("");
+    return `<div class="barra-linha${clique ? " clicavel" : ""}"${clique ? ` data-clique="${esc(clique)}"` : ""}>
+      <div class="barra-rotulo" title="${esc(rotulo)}">${esc(rotulo)}</div>
+      <div><div class="barra-trilho" style="width:${largura}%">${segHtml}</div></div>
+      <div class="barra-valor num">${fmtMi(total)}</div></div>`;
+  }
+
+  function renderCadencia(L) {
+    const grupos = agrupa(L, (r) => r.sup);
+    const lista = Object.entries(grupos).sort((a, b) => soma(b[1], (r) => r.rfAno) - soma(a[1], (r) => r.rfAno));
+    if (lista.length > 1) lista.push(["Total", L]);
+    const max = Math.max(...lista.map(([, g]) => soma(g, (r) => r.rfAno)), 1);
+    const partes = [["1º tri", "rfTri", "var(--cad-1)", false], ["2º tri", "q2", "var(--cad-2)", false], ["2º sem", "h2", "var(--cad-3)", true]];
+    let html = `<div class="legenda">${partes.map(([n, , c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>`;
+    html += lista.map(([sup, g]) => {
+      const total = soma(g, (r) => r.rfAno);
+      const segs = partes.map(([n, k, c, claro]) => ({ n, v: soma(g, (r) => r[k]), c, claro }));
+      const w = (total / max) * 100;
+      const segHtml = segs.filter((s) => s.v > 0).map((s) => {
+        const p = s.v / total;
+        const tipTxt = `<b>${esc(sup)}</b><br>${s.n}: ${fmtBRL.format(s.v)} (${pct(s.v, total)})`;
+        return `<div class="seg cad-seg-rot${s.claro ? " claro" : ""}" style="flex:${p * 100} 0 0;background:${s.c}" data-tip="${esc(tipTxt)}">${p * w >= 12 ? fmtPct.format(p) : ""}</div>`;
+      }).join("");
+      const clique = sup !== "Total" ? ` data-clique="sup|${esc(sup)}"` : "";
+      return `<div class="cad-bloco${clique ? " clicavel" : ""}"${clique}><b>${esc(sup)}</b><div><div class="barra-trilho" style="width:${w}%">${segHtml}</div></div><div class="num" style="text-align:right">${fmtMi(total)}</div></div>`;
+    }).join("");
+    const neg = L.filter((r) => r.q2 < -0.5 || r.h2 < -0.5);
+    if (neg.length) html += `<p class="nota" style="color:var(--laranja-texto)">⚠ ${neg.length} linha(s) com RF 1º sem. menor que o RF tri, ou RF ano menor que o 1º sem. Confira na planilha: ${neg.map((r) => esc(r.sac)).join(", ")}.</p>`;
+    $("#grafCadencia").innerHTML = html;
+  }
+
+  function agrupa(L, f) {
+    const g = {};
+    for (const r of L) (g[f(r)] = g[f(r)] || []).push(r);
+    return g;
+  }
+
+  function renderAegea(L) {
+    const g = agrupa(L, (r) => r.aegea || "(vazio)");
+    const lista = Object.entries(g).map(([k, rs]) => ({ k, rs, t: soma(rs, (r) => r.rfAno) })).sort((a, b) => b.t - a.t);
+    const max = Math.max(...lista.map((x) => x.t), 1);
+    const sups = [...new Set(E.linhas.map((r) => r.sup))].sort((a, b) => (a === "Leste" ? -1 : b === "Leste" ? 1 : a.localeCompare(b)));
+    const cor = (s) => (s === "Leste" ? "var(--serie-leste)" : s === "Interior" ? "var(--serie-interior)" : "var(--azul-claro)");
+    let html = `<div class="legenda">${sups.map((s) => `<span><i style="background:${cor(s)}"></i>${esc(s)}</span>`).join("")}</div><div class="barras">`;
+    html += lista.map((x) => linhaBarra({
+      rotulo: x.k, total: x.t, max, clique: "aegea|" + x.k,
+      segs: sups.map((s) => ({ nome: s, v: soma(x.rs.filter((r) => r.sup === s), (r) => r.rfAno), cor: cor(s) })),
+    })).join("");
+    $("#grafAegea").innerHTML = html + "</div>";
+  }
+
+  const ST_ORDEM = ["Sim", "Em andamento", "Parcial", "Não", "N/A", "(vazio)"];
+  function classeStatus(v) {
+    const n = norm(v);
+    if (n === "sim") return "sim";
+    if (n === "em andamento") return "andamento";
+    if (n === "parcial") return "parcial";
+    if (n === "nao") return "nao";
+    if (n === "n/a" || n === "na") return "na";
+    if (!n) return "vazio";
+    return "na";
+  }
+  const COR_ST = { sim: "var(--st-sim)", andamento: "var(--st-andamento)", parcial: "var(--st-parcial)", nao: "var(--st-nao)", na: "var(--st-na)", vazio: "" };
+  function rotuloStatus(v) { return v ? v : "(vazio)"; }
+
+  function renderProntidao(L) {
+    const total = soma(L, (r) => r.rfAno);
+    const presentes = new Set();
+    for (const [k] of PRONTIDAO) for (const r of L) presentes.add(rotuloStatus(r[k]));
+    const ordem = ST_ORDEM.filter((s) => presentes.has(s)).concat([...presentes].filter((s) => !ST_ORDEM.includes(s)));
+    let html = `<div class="legenda">${ordem.map((s) => {
+      const c = classeStatus(s === "(vazio)" ? "" : s);
+      return `<span><i class="${c === "vazio" ? "vazio-leg" : ""}" style="background:${COR_ST[c] || ""}"></i>${esc(s)}</span>`;
+    }).join("")}</div><div class="barras">`;
+    html += PRONTIDAO.map(([k, nome]) => {
+      const segs = ordem.map((s) => {
+        const c = classeStatus(s === "(vazio)" ? "" : s);
+        const rs = L.filter((r) => rotuloStatus(r[k]) === s);
+        return { nome: s + " · " + rs.length + " linha(s)", v: soma(rs, (r) => r.rfAno), cor: COR_ST[c], classe: c === "vazio" ? "vazio-seg" : "" };
+      });
+      return linhaBarra({ rotulo: nome, segs, total, max: total, tipRot: nome });
+    }).join("");
+    $("#grafProntidao").innerHTML = html + "</div>";
+  }
+
+  function renderFocal(L) {
+    const g = agrupa(L, (r) => r.focal);
+    const lista = Object.entries(g).map(([k, rs]) => ({ k, rs, t: soma(rs, (r) => r.rfAno) })).sort((a, b) => b.t - a.t);
+    const max = Math.max(...lista.map((x) => x.t), 1);
+    const sups = [...new Set(E.linhas.map((r) => r.sup))].sort((a, b) => (a === "Leste" ? -1 : b === "Leste" ? 1 : a.localeCompare(b)));
+    const cor = (s) => (s === "Leste" ? "var(--serie-leste)" : s === "Interior" ? "var(--serie-interior)" : "var(--azul-claro)");
+    let html = `<div class="legenda">${sups.map((s) => `<span><i style="background:${cor(s)}"></i>${esc(s)}</span>`).join("")}</div><div class="barras">`;
+    html += lista.map((x) => linhaBarra({
+      rotulo: x.k, total: x.t, max, clique: "focal|" + x.k,
+      segs: sups.map((s) => ({ nome: s, v: soma(x.rs.filter((r) => r.sup === s), (r) => r.rfAno), cor: cor(s) })),
+    })).join("");
+    $("#grafFocal").innerHTML = html + "</div>";
+  }
+
+  function motivosAtencao(r) {
+    const m = [];
+    if (r.rfAno >= LIMITE_ATENCAO && ["nao", ""].includes(norm(r.contratado))) m.push(r.contratado ? "Contratado: Não" : "Contratado: vazio");
+    if (r.rfAno >= LIMITE_ATENCAO && r.h2 / r.rfAno > 0.8) m.push(fmtPct.format(r.h2 / r.rfAno) + " no 2º sem.");
+    return m;
+  }
+  function renderAtencao(L) {
+    const itens = L.map((r) => ({ r, m: motivosAtencao(r) })).filter((x) => x.m.length).sort((a, b) => b.r.rfAno - a.r.rfAno);
+    if (!itens.length) { $("#listaAtencao").innerHTML = `<p class="nota">Nenhum projeto nesse critério com os filtros atuais.</p>`; return; }
+    $("#listaAtencao").innerHTML = `<div class="lista-atencao">` + itens.map(({ r, m }) =>
+      `<div class="item-atencao" data-abrir="${esc(r.id)}">
+        <div><span class="selo ${r.sup === "Leste" ? "leste" : "interior"}">${esc(r.sup)}</span> <b>${esc(r.sac)}</b> · <span class="num">${fmtMi(r.rfAno)}</span></div>
+        <div>${esc(r.desc)}</div>
+        <div class="motivos">${m.map((x) => `<span class="selo parcial">${esc(x)}</span>`).join("")}</div>
+      </div>`).join("") + `</div>`;
+  }
+
+  // ---------- Tabela ----------
+  const COL_TAB = [
+    ["sup", "Sup.", "t"], ["bloco", "Bloco", "t"], ["sac", "Projeto SAC", "t"], ["desc", "Descrição", "t"],
+    ["aegea", "Tipo AEGEA", "t"], ["resp", "Resp. PEP", "t"], ["focal", "Ponto focal", "t"], ["prior", "Prior.", "t"],
+    ["rfAno", "RF " + "ANO", "n"], ["rfTri", "RF tri", "n"], ["rfSem", "RF 1º sem", "n"], ["h2", "RF 2º sem", "n"],
+    ["contratado", "Contratado", "s"], ["projEng", "Proj. eng.", "s"], ["desap", "Desapr.", "s"], ["lic", "Licenças", "s"],
+  ];
+
+  function selo(v) { return `<span class="selo ${classeStatus(v)}">${esc(v || "vazio")}</span>`; }
+
+  function renderTabela() {
+    if (!E.linhas.length) return;
+    const L = filtradas();
+    const { col, dir } = E.ordem;
+    const tipo = (COL_TAB.find((c) => c[0] === col) || [])[2];
+    L.sort((a, b) => (tipo === "n" ? (a[col] - b[col]) : String(a[col]).localeCompare(String(b[col]), "pt-BR", { numeric: true })) * dir);
+    $("#qtdTabela").textContent = L.length + " linha(s)";
+    $("#tabela thead").innerHTML = "<tr>" + COL_TAB.map(([k, n, t]) => {
+      const nome = k === "rfAno" ? "RF " + E.ano : n;
+      const seta = col === k ? `<span class="seta">${dir > 0 ? "▲" : "▼"}</span>` : "";
+      return `<th data-ordem="${k}" class="${t === "n" ? "num" : ""}">${esc(nome)} ${seta}</th>`;
+    }).join("") + "</tr>";
+    const nCols = COL_TAB.length;
+    $("#tabela tbody").innerHTML = L.map((r) => {
+      const temAcomp = E.acomp[r.id] && E.acomp[r.id].texto;
+      const cels = COL_TAB.map(([k, , t]) => {
+        if (k === "desc") return `<td class="desc">${esc(r.desc)}${temAcomp ? ' <span class="marca-acomp" title="Tem acompanhamento">✎</span>' : ""}<div class="desc-sac">${esc(r.unidade)}</div></td>`;
+        if (k === "sup") return `<td><span class="selo ${r.sup === "Leste" ? "leste" : "interior"}">${esc(r.sup)}</span></td>`;
+        if (k === "prior") return `<td>${/^grp/i.test(r.prior) ? `<span class="selo prior">${esc(r.prior)}</span>` : esc(r.prior)}</td>`;
+        if (t === "n") return `<td class="num${r[k] < -0.5 ? " neg" : ""}" title="${esc(fmtBRL.format(r[k]))}">${fmtNum.format(r[k])}</td>`;
+        if (t === "s") return `<td>${selo(r[k])}</td>`;
+        return `<td class="${k === "focal" ? "focal" : "nw"}">${esc(r[k])}</td>`;
+      }).join("");
+      let html = `<tr class="linha" data-id="${esc(r.id)}">${cels}</tr>`;
+      if (E.aberto === r.id) {
+        const a = E.acomp[r.id] || {};
+        const meta = a.atualizado ? "Última atualização: " + new Date(a.atualizado).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
+        html += `<tr class="detalhe"><td colspan="${nCols}"><div class="detalhe-grade">
+          <div><h4>Observações (planilha)</h4><p>${esc(r.obs || "—")}</p>
+            <h4 style="margin-top:8px">Classificação</h4><p>${esc([r.tipoProj, r.macro, r.grupo, r.categoria].filter(Boolean).join(" · "))}</p></div>
+          <div><h4>Acompanhamento</h4><textarea data-acomp="${esc(r.id)}" placeholder="Registre o andamento deste projeto…">${esc(a.texto || "")}</textarea>
+            <div class="meta-acomp">${esc(meta)}</div>
+            <button class="btn-sec" type="button" data-salvar="${esc(r.id)}" style="margin-top:6px">Salvar acompanhamento</button></div>
+        </div></td></tr>`;
+      }
+      return html;
+    }).join("");
+    const tot = (k) => fmtNum.format(soma(L, (r) => r[k]));
+    $("#tabela tfoot").innerHTML = "<tr>" + COL_TAB.map(([k, , t], i) => {
+      if (i === 0) return `<td colspan="1">Total</td>`;
+      return t === "n" ? `<td class="num">${tot(k)}</td>` : "<td></td>";
+    }).join("") + "</tr>";
+  }
+
+  async function salvarAcomp(id) {
+    const ta = document.querySelector(`textarea[data-acomp="${CSS.escape(id)}"]`);
+    if (!ta) return;
+    const texto = ta.value.trim();
+    const agora = new Date().toISOString();
+    const r = E.linhas.find((x) => x.id === id) || {};
+    const altera = (d) => { d[id] = { texto, atualizado: agora, descricao: r.desc || "" }; if (!texto) delete d[id]; };
+    try {
+      if (pasta && pasta.handleAtual) {
+        E.acomp = await pasta.atualizarJson(ARQ_ACOMP, altera);
+        aviso("Acompanhamento gravado em " + ARQ_ACOMP + " na pasta.");
+      } else {
+        const d = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}");
+        altera(d);
+        localStorage.setItem(ESCOPO + "__acompanhamento", JSON.stringify(d));
+        E.acomp = d;
+        aviso("Acompanhamento salvo só neste navegador. Conecte a pasta para compartilhar.", false);
+      }
+      renderTabela();
+    } catch (e) {
+      aviso("Não foi possível gravar: " + (e.message || e), true);
+    }
+  }
+
+  function exportaCsv() {
+    const L = filtradas();
+    const cols = [["sup", "Superintendência"], ["bloco", "Bloco"], ["unidade", "Unidade"], ["projeto", "Projeto"], ["sac", "Projeto SAC"],
+      ["desc", "Descrição"], ["tipoProj", "Tipo de Projeto"], ["macro", "Tipo Macro"], ["aegea", "Tipo AEGEA"], ["resp", "Responsabilidade PEP"],
+      ["focal", "Ponto Focal"], ["prior", "Prioritário"], ["rfAno", "RF " + E.ano], ["rfTri", "RF Tri"], ["rfSem", "RF 1 Sem."], ["h2", "RF 2º Sem."],
+      ["contratado", "Contratado"], ["projEng", "Projeto Engenharia"], ["desap", "Desapropriação"], ["lic", "Licenças"], ["obs", "Observações"]];
+    const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const linhas = [cols.map((c) => q(c[1])).join(";"), "Acompanhamento"].join(";");
+    const corpo = L.map((r) => cols.map(([k]) => (typeof r[k] === "number" ? r[k].toFixed(2).replace(".", ",") : q(r[k]))).concat(q((E.acomp[r.id] || {}).texto || "")).join(";"));
+    const blob = new Blob(["﻿" + [linhas].concat(corpo).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "capex_" + E.ano + "_filtrado.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ---------- Eventos ----------
+  document.addEventListener("change", (ev) => {
+    const k = ev.target.dataset && ev.target.dataset.filtro;
+    if (k) { E.filtros[k] = ev.target.value; ev.target.classList.toggle("ativo", !!ev.target.value); render(); }
+  });
+  $("#busca").addEventListener("input", (ev) => { E.busca = ev.target.value; render(); });
+  $("#btnLimpar").addEventListener("click", () => { E.filtros = {}; E.busca = ""; $("#busca").value = ""; montaFiltros(); render(); });
+  $("#btnCsv").addEventListener("click", exportaCsv);
+  document.addEventListener("click", (ev) => {
+    const c = ev.target.closest("[data-clique]");
+    if (c) { const [k, ...v] = c.dataset.clique.split("|"); setFiltro(k, v.join("|")); return; }
+    const ab = ev.target.closest("[data-abrir]");
+    if (ab) {
+      E.aberto = ab.dataset.abrir; renderTabela();
+      const tr = document.querySelector(`tr.linha[data-id="${CSS.escape(E.aberto)}"]`);
+      if (tr) tr.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    const sv = ev.target.closest("[data-salvar]");
+    if (sv) { salvarAcomp(sv.dataset.salvar); return; }
+    const th = ev.target.closest("th[data-ordem]");
+    if (th) {
+      const k = th.dataset.ordem;
+      E.ordem = { col: k, dir: E.ordem.col === k ? -E.ordem.dir : (COL_TAB.find((x) => x[0] === k)[2] === "n" ? -1 : 1) };
+      renderTabela(); return;
+    }
+    const tr = ev.target.closest("tr.linha");
+    if (tr) { E.aberto = E.aberto === tr.dataset.id ? null : tr.dataset.id; renderTabela(); }
+  });
+
+  $("#btnPasta").addEventListener("click", async () => {
+    if (!pasta || !pasta.suportado) {
+      aviso("Este navegador não conecta pastas com gravação. Use o Chrome ou o Edge no computador, ou o “Modo alternativo” (só leitura).", true);
+      $("#btnAlt").hidden = false;
+      return;
+    }
+    const r = await pasta.escolher();
+    if (r) aoConectar(r);
+    else $("#btnAlt").hidden = false;
+  });
+  $("#btnAlt").addEventListener("click", async () => {
+    if (!pasta) return;
+    const r = await pasta.escolherClassico();
+    if (r) { await aoConectar(r); aviso("Modo alternativo: a pasta foi lida, mas o acompanhamento fica só neste navegador.", false); }
+  });
+  $("#selArquivo").addEventListener("change", (ev) => { const it = E.arquivos[+ev.target.value]; if (it) carregaDaPasta(it); });
+  $("#inpArquivo").addEventListener("change", async (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    try {
+      aplicaBase(lerPlanilha(await f.arrayBuffer()), { tipo: "arquivo", nome: f.name, modificado: new Date(f.lastModified) });
+      if (!(pasta && pasta.handleAtual)) carregaAcompanhamento();
+    } catch (e) { aviso("Erro ao ler a planilha: " + (e.message || e), true); }
+    ev.target.value = "";
+  });
+
+  // ---------- Início ----------
+  if (pasta && !pasta.suportado) $("#btnAlt").hidden = false;
+  if (window.CAPEX_EMBUTIDO) {
+    const emb = window.CAPEX_EMBUTIDO;
+    try {
+      const base = converterMatriz(emb.matriz, emb.iCab || 0);
+      aplicaBase(base, { tipo: "embutido", nome: emb.nome, modificado: emb.modificado ? new Date(emb.modificado) : null });
+      carregaAcompanhamento();
+    } catch (e) { aviso("Erro na cópia embutida: " + e.message, true); }
+  }
+  if (pasta) pasta.reconectarAoAbrir(aoConectar, "#btnPasta");
+
+  window.PainelCapex = { E, lerPlanilha, converterMatriz, versao: VERSAO };
+})();

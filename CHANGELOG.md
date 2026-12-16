@@ -1,0 +1,12 @@
+# Changelog — Painel CAPEX · Leste e Interior
+
+## v1 — 16/12/2026
+- Primeira versão do painel (`index.html`).
+- Lê a planilha de CAPEX (ex.: `Capex_Ano_2027_LesteInterior.xlsx`) da pasta conectada **Planejamento Leste - 2027** (OneDrive), no navegador, com o botão “📁 Conectar pasta” (`assets/pasta-conectada.js`). Lembra a pasta e reconecta nas próximas visitas.
+- Também abre a planilha direto pelo botão “📄 Abrir planilha”, sem conectar pasta.
+- Colunas casadas pelo nome (sem depender da ordem); o ano vem da coluna `RF <ano>`.
+- Superintendência normalizada (“LESTE” e “Leste” viram “Leste”); ponto focal com grafias diferentes só na caixa agrupado na grafia mais comum.
+- Indicadores: RF do ano, 1º trimestre, 1º semestre, 2º semestre, RF em projetos prioritários (GRP) e RF sem contratação.
+- Gráficos: cadência por superintendência, RF por Tipo AEGEA, prontidão (Contratado, Projeto de engenharia, Desapropriação, Licenças) pesada pelo RF e RF por ponto focal. Clique numa barra filtra o painel.
+- Pontos de atenção: RF ≥ R$ 1 mi sem contratação (“Não” ou vazio) ou com mais de 80% no 2º semestre.
+- Tabela ordenável com observações e campo de acompanhamento gravado em `capex2027_acompanhamento.json` na pasta conectada; exportação CSV do que está filtrado.

@@ -1,1 +1,25 @@
-# CAPEX_Pred.
+# CAPEX_Pred — Painel CAPEX · Leste e Interior
+
+Painel HTML estático (GitHub Pages) para acompanhar o CAPEX do ano (RF, cadência e prontidão dos projetos) da Sup. Leste e da Sup. Interior.
+
+**Nenhum dado fica neste repositório (ele é público).** A planilha é lida no navegador, direto da pasta do OneDrive.
+
+## Como usar
+1. Abra o painel no Chrome ou no Edge (https do GitHub Pages ou `python -m http.server` local; não funciona abrindo o arquivo direto do disco).
+2. Clique em **📁 Conectar pasta** e escolha a pasta **Planejamento Leste - 2027** no OneDrive.
+3. Marque **Permitir em todas as visitas**: nas próximas vezes a pasta abre sozinha.
+4. O painel pega a planilha mais recente com “capex” e “2027” no nome. Se houver mais de uma, escolha na lista ao lado do botão.
+
+Sem Chrome/Edge: use **Modo alternativo** (lê a pasta, não grava) ou **📄 Abrir planilha**.
+
+## Arquivos
+- `index.html` — página do painel.
+- `assets/painel.js` — leitura da planilha, filtros, gráficos e tabela.
+- `assets/painel.css` — visual (paleta Águas do Rio / Aegea).
+- `assets/pasta-conectada.js` — conexão com a pasta (File System Access API).
+- `assets/xlsx.full.min.js` — SheetJS 0.18.5 (Apache-2.0), leitura de .xlsx.
+
+## Colunas esperadas
+Bloco, Superintendência, Unidade, Projeto, Projeto SAC, Descrição, Tipo de Projeto, Tipo Macro, Tipo AEGEA, Responsabilidade PEP, Ponto Focal Gerencial, Prioritário?, RF <ano>, RF Tri, RF 1 Sem., Contratado, Projeto Engenharia, Desapropriação, Licenças, Observações. A ordem não importa.
+
+Histórico de versões: `CHANGELOG.md`.

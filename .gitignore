@@ -1,0 +1,9 @@
+# Repositório público: nenhum dado da empresa aqui. As planilhas ficam na pasta do OneDrive.
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.json
+!package.json
+*_independente.html
+~$*
