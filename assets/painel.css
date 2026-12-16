@@ -44,6 +44,15 @@ main { padding: 16px 24px 40px; max-width: 1500px; margin: 0 auto; }
 .filtros select, .filtros input { font: inherit; font-size: 13px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 5px; min-width: 120px; color: var(--ink); background: #fff; }
 .filtros select.ativo { background: var(--atencao-fundo); border-color: var(--atencao-borda); color: var(--atencao-texto); }
 .filtros .busca input { min-width: 220px; }
+.lbl-multi { display: flex; flex-direction: column; font-size: 11px; color: var(--azul-claro); gap: 3px; }
+.multi { position: relative; }
+.multi-btn { font: inherit; font-size: 13px; padding: 5px 24px 5px 6px; border: 1px solid var(--line); border-radius: 5px; min-width: 120px; color: var(--ink); background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%231f2d3d'/%3E%3C/svg%3E") no-repeat right 8px center; text-align: left; cursor: pointer; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.multi-btn.ativo { background-color: var(--atencao-fundo); border-color: var(--atencao-borda); color: var(--atencao-texto); }
+.multi-painel { position: absolute; top: calc(100% + 2px); left: 0; z-index: 20; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(16,40,64,.15); padding: 6px 0; min-width: 170px; }
+.filtros .multi-op { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 5px 12px; font-size: 13px; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.filtros .multi-op:hover { background: #f2f8fc; }
+.filtros .multi-op input { min-width: 0; margin: 0; padding: 0; }
+.multi-todos { border-bottom: 1px solid var(--line); margin-bottom: 2px; }
 .btn-limpar { font: inherit; color: var(--laranja-texto); background: #fff; border: 1px solid var(--laranja-texto); border-radius: 5px; padding: 5px 12px; cursor: pointer; }
 .btn-sec { font: inherit; font-size: 13px; color: #fff; background: var(--navy); border: 0; border-radius: 5px; padding: 6px 12px; cursor: pointer; }
 .btn-sec:hover { background: var(--blue); }

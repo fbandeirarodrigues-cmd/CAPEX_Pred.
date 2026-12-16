@@ -1,5 +1,10 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v2 — 16/12/2026
+- Filtro **Bloco** passa a aceitar mais de um bloco ao mesmo tempo (lista com caixas de marcar; “Todos” desmarca os demais).
+- Clique na barra de um gráfico e o botão “Limpar” continuam funcionando com o filtro novo.
+- Os outros filtros, os gráficos, a tabela e a leitura da pasta ficaram iguais à v1.
+
 ## v1 — 16/12/2026
 - Primeira versão do painel (`index.html`).
 - Lê a planilha de CAPEX (ex.: `Capex_Ano_2027_LesteInterior.xlsx`) da pasta conectada **Planejamento Leste - 2027** (OneDrive), no navegador, com o botão “📁 Conectar pasta” (`assets/pasta-conectada.js`). Lembra a pasta e reconecta nas próximas visitas.

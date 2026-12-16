@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v1";
+  const VERSAO = "v2";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -200,25 +200,47 @@
 
   // ---------- Filtros ----------
   const ROT_FILTRO = { sup: "Todas", bloco: "Todos", macro: "Todos", aegea: "Todos", resp: "Todas", focal: "Todos", priorFaixa: "Todos" };
+  function valoresDe(k) {
+    return [...new Set(E.linhas.map((r) => r[k] || "(vazio)"))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+  }
   function montaFiltros() {
     for (const sel of $$("[data-filtro]")) {
       const k = sel.dataset.filtro;
-      const valores = [...new Set(E.linhas.map((r) => r[k] || "(vazio)"))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+      const valores = valoresDe(k);
       sel.innerHTML = `<option value="">${ROT_FILTRO[k] || "Todos"}</option>` + valores.map((v) => `<option>${esc(v)}</option>`).join("");
       sel.value = E.filtros[k] || "";
       sel.classList.toggle("ativo", !!E.filtros[k]);
+    }
+    // Filtros de seleção múltipla (ex.: Bloco): E.filtros[k] é uma lista; vazia = todos.
+    for (const box of $$("[data-filtro-multi]")) {
+      const k = box.dataset.filtroMulti;
+      const marcados = Array.isArray(E.filtros[k]) ? E.filtros[k] : [];
+      const valores = valoresDe(k);
+      $(".multi-painel", box).innerHTML =
+        `<label class="multi-op multi-todos"><input type="checkbox" data-multi-todos="${esc(k)}"${marcados.length ? "" : " checked"}> ${ROT_FILTRO[k] || "Todos"}</label>` +
+        valores.map((v) => `<label class="multi-op"><input type="checkbox" data-multi="${esc(k)}" value="${esc(v)}"${marcados.includes(v) ? " checked" : ""}> ${esc(v)}</label>`).join("");
+      const btn = $(".multi-btn", box);
+      btn.textContent = !marcados.length ? (ROT_FILTRO[k] || "Todos") : marcados.length <= 2 ? marcados.join(", ") : marcados.length + " selecionados";
+      btn.title = marcados.length ? marcados.join(", ") : "";
+      btn.classList.toggle("ativo", marcados.length > 0);
     }
   }
   function filtradas() {
     const b = norm(E.busca);
     return E.linhas.filter((r) => {
-      for (const [k, v] of Object.entries(E.filtros)) if (v && (r[k] || "(vazio)") !== v) return false;
+      for (const [k, v] of Object.entries(E.filtros)) {
+        if (Array.isArray(v)) { if (v.length && !v.includes(r[k] || "(vazio)")) return false; }
+        else if (v && (r[k] || "(vazio)") !== v) return false;
+      }
       if (b && !norm([r.projeto, r.sac, r.desc, r.unidade, r.focal, r.obs, r.tipoProj].join(" ")).includes(b)) return false;
       return true;
     });
   }
   function setFiltro(k, v) {
-    E.filtros[k] = E.filtros[k] === v ? "" : v;
+    if (document.querySelector(`[data-filtro-multi="${k}"]`)) {
+      const atual = Array.isArray(E.filtros[k]) ? E.filtros[k] : [];
+      E.filtros[k] = atual.length === 1 && atual[0] === v ? [] : [v];
+    } else E.filtros[k] = E.filtros[k] === v ? "" : v;
     montaFiltros();
     render();
   }
@@ -488,10 +510,36 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
+  function atualizaMulti(k) {
+    const box = document.querySelector(`[data-filtro-multi="${k}"]`);
+    if (!box) return;
+    const marcados = E.filtros[k] || [];
+    const btn = $(".multi-btn", box);
+    btn.textContent = !marcados.length ? (ROT_FILTRO[k] || "Todos") : marcados.length <= 2 ? marcados.join(", ") : marcados.length + " selecionados";
+    btn.title = marcados.join(", ");
+    btn.classList.toggle("ativo", marcados.length > 0);
+  }
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".multi-btn");
+    for (const p of $$(".multi-painel")) {
+      if (btn && p.parentNode === btn.parentNode) p.hidden = !p.hidden;
+      else if (!ev.target.closest(".multi-painel")) p.hidden = true;
+    }
+  });
+
   // ---------- Eventos ----------
   document.addEventListener("change", (ev) => {
     const k = ev.target.dataset && ev.target.dataset.filtro;
-    if (k) { E.filtros[k] = ev.target.value; ev.target.classList.toggle("ativo", !!ev.target.value); render(); }
+    if (k) { E.filtros[k] = ev.target.value; ev.target.classList.toggle("ativo", !!ev.target.value); render(); return; }
+    const km = ev.target.dataset && ev.target.dataset.multi;
+    if (km) {
+      E.filtros[km] = $$(`input[data-multi="${km}"]:checked`).map((i) => i.value);
+      const todos = $(`input[data-multi-todos="${km}"]`);
+      if (todos) todos.checked = !E.filtros[km].length;
+      atualizaMulti(km); render(); return;
+    }
+    const kt = ev.target.dataset && ev.target.dataset.multiTodos;
+    if (kt) { E.filtros[kt] = []; $$(`input[data-multi="${kt}"]`).forEach((i) => (i.checked = false)); ev.target.checked = true; atualizaMulti(kt); render(); }
   });
   $("#busca").addEventListener("input", (ev) => { E.busca = ev.target.value; render(); });
   $("#btnLimpar").addEventListener("click", () => { E.filtros = {}; E.busca = ""; $("#busca").value = ""; montaFiltros(); render(); });
