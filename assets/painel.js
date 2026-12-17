@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v7";
+  const VERSAO = "v10";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -225,9 +225,10 @@
     $("#busca").value = "";
     $("#vazio").hidden = true;
     $("#conteudo").hidden = false;
-    $("#anoTitulo").textContent = E.ano;
+    const anoTit = $("#anoTitulo");
+    if (anoTit) anoTit.textContent = E.ano;
     $$(".ano").forEach((el) => (el.textContent = E.ano));
-    document.title = "Painel CAPEX " + E.ano + " · Leste e Interior";
+    if (!window.AbasPainel || window.AbasPainel.ativa() === "capex") document.title = "Painel CAPEX " + E.ano + " · Leste e Interior";
     const quando = origem.modificado ? " · atualizada em " + origem.modificado.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
     const onde = origem.tipo === "pasta" ? "Pasta “" + origem.pasta + "” › " : origem.tipo === "embutido" ? "Cópia embutida › " : "Arquivo › ";
     $("#fonte").textContent = onde + origem.nome + quando + " · " + E.linhas.length + " linhas";

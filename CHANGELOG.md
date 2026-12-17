@@ -1,5 +1,9 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v10 — 17/12/2026
+- Corrigido: quando o painel abria em outra aba (Saldo, Compromisso, PEP ou Orçado × Realizado) e depois se ia para **CAPEX › Projetos RF 2027**, os filtros (Superintendência, Tipo Macro etc.) ficavam vazios e os indicadores e gráficos não apareciam. A causa era a troca do título do topo, que apagava o campo do ano usado pelo painel RF. Agora o título tem uma parte para cada caso e só alterna qual aparece.
+- Nada mais mudou em relação à v9.
+
 ## v9 — 17/12/2026
 - Aba **Saldo**: novo quadro **Saldo positivo × negativo**, com duas listas lado a lado (do maior para o menor saldo positivo; do mais negativo para o menos negativo), quantidade e total de cada lista.
 - Saldo padrão = **Orçamento − Total-JCPR**, calculado por elemento PEP (Total-JCPR = real + compromisso nas linhas conferidas). No seletor “Saldo considerado” dá para usar as colunas Saldo+JCPR ou Saldo-JCPR da planilha.

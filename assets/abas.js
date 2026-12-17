@@ -167,21 +167,23 @@
     ativa = id;
     for (const a of ABAS) { const s = $("#aba-" + a.id); if (s) s.hidden = a.id !== id; }
     $$(".menu-item").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === id));
-    const h1 = $("#tituloPainel");
-    if (!h1.dataset.capex) h1.dataset.capex = h1.innerHTML;
+    // O título tem duas partes: a do painel RF (com o ano, que painel.js atualiza) e a das outras abas.
+    // Só alterna qual aparece; nunca apaga a parte do RF.
+    const tRF = $("#tituloRF"), tAba = $("#tituloAba");
     const rfVisivel = id === "capex" && subCapex === "rf";
     if (id === "capex") {
       $("#capex-rf").hidden = subCapex !== "rf";
       $("#capex-caop").hidden = subCapex !== "caop";
       $$(".sub-abas [data-sub]").forEach((b) => b.classList.toggle("ativo", b.dataset.sub === subCapex));
     }
-    if (rfVisivel) h1.innerHTML = h1.dataset.capex;
-    else h1.textContent = (id === "capex" ? VISOES.caop.nome : VISOES[id].nome) + " · Leste e Interior";
+    tRF.hidden = !rfVisivel;
+    tAba.hidden = rfVisivel;
+    if (!rfVisivel) tAba.textContent = (id === "capex" ? VISOES.caop.nome : VISOES[id].nome) + " · Leste e Interior";
     $("#fonte").hidden = !rfVisivel;
     $("#selArquivo").classList.toggle("oculto-aba", !rfVisivel);
     const v = visaoAtiva();
     if (v) render(v);
-    document.title = (rfVisivel ? "Painel CAPEX" : h1.textContent.replace(" · Leste e Interior", "")) + " · Leste e Interior";
+    document.title = (rfVisivel ? tRF.textContent : tAba.textContent);
     localStorage.setItem(ESCOPO + "__aba", id);
     if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
   }
