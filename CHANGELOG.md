@@ -1,5 +1,11 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v9 — 17/12/2026
+- Aba **Saldo**: novo quadro **Saldo positivo × negativo**, com duas listas lado a lado (do maior para o menor saldo positivo; do mais negativo para o menos negativo), quantidade e total de cada lista.
+- Saldo padrão = **Orçamento − Total-JCPR**, calculado por elemento PEP (Total-JCPR = real + compromisso nas linhas conferidas). No seletor “Saldo considerado” dá para usar as colunas Saldo+JCPR ou Saldo-JCPR da planilha.
+- Elementos com saldo zero ficam fora das listas (o quadro informa quantos). As listas respeitam os filtros e a busca.
+- O resto da aba Saldo e as outras abas ficaram iguais à v8.
+
 ## v8 — 17/12/2026
 - CAPEX › Orçado × Realizado 2026: a tabela de projetos não tem mais a coluna **Unidade** e passa a ter **uma linha por descrição do projeto**, somando todas as unidades (ex.: o Projeto 205 aparece uma vez só). Foram de 555 para 137 linhas na versão RF3T26; o total não muda.
 - Quando um projeto aparece nas duas superintendências, a coluna Sup. mostra “Interior / Leste”. O CSV segue o mesmo formato.

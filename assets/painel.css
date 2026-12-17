@@ -275,3 +275,22 @@ body.menu-recolhido .menu-item { padding-left: 10px; }
 .pep-n1 { font-weight: 600; color: var(--marinho); }
 .tabela-acoes .multi-op { display: flex; gap: 6px; align-items: center; padding: 5px 12px; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .tabela-acoes .multi-op:hover { background: #f2f8fc; }
+
+/* Listas de saldo positivo e negativo */
+.listas-saldo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.lista-saldo { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.lista-saldo.pos { border-top: 3px solid var(--marinho); }
+.lista-saldo.neg { border-top: 3px solid var(--laranja); }
+.lista-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 12px; background: #f8fafc; border-bottom: 1px solid var(--line); font-size: 13px; }
+.lista-topo b { color: var(--marinho); }
+.lista-saldo.neg .lista-topo b { color: var(--laranja-texto); }
+.lista-topo span { font-size: 12px; color: var(--muted); }
+.lista-corpo { max-height: 420px; overflow-y: auto; }
+.item-saldo { display: flex; justify-content: space-between; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.item-saldo:nth-child(even) { background: var(--zebra); }
+.item-saldo:hover { background: var(--tint); }
+.is-txt { min-width: 0; }
+.is-txt b { color: var(--marinho); }
+.is-sub { color: var(--azul-claro); font-size: 11px; margin-top: 2px; }
+.is-val { white-space: nowrap; font-weight: 600; }
+@media (max-width: 900px) { .listas-saldo { grid-template-columns: 1fr; } }

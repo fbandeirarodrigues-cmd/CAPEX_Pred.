@@ -60,6 +60,15 @@
       grupos: ["Responsável", "sup", "Rep", "Descrição"], somaPadrao: "Orçamento",
       colunas: ["Rep", "sup", "Nº Proj", "Responsável", "Descrição", "Elemento PEP", "Orçamento", "Real", "Compromis.", "Total-JCPR", "Saldo-JCPR", "Saldo+JCPR"],
       nota: "Os nomes das colunas de valor são os do relatório do SAP, sem alteração.",
+      // Listas de saldo positivo e negativo. "calc" = Orçamento − Total-JCPR, calculado no painel.
+      listasSaldo: {
+        opcoes: [
+          { id: "calc", rot: "Orçamento − Total-JCPR (calculado)", fn: (l, I) => (l[I("Orçamento")] || 0) - (l[I("Total-JCPR")] || 0) },
+          { id: "Saldo+JCPR", rot: "Saldo+JCPR (coluna da planilha)", col: "Saldo+JCPR" },
+          { id: "Saldo-JCPR", rot: "Saldo-JCPR (coluna da planilha)", col: "Saldo-JCPR" },
+        ],
+        mostrar: ["Nº Proj", "Descrição", "Responsável", "sup", "Elemento PEP"],
+      },
     },
     compromisso: {
       nome: "Compromisso", padrao: /compromis/i, dica: "“compromisso” no nome",
@@ -200,6 +209,17 @@
       <div data-conteudo hidden>
         <section class="filtros" data-filtros></section>
         <section class="kpis" data-kpis></section>
+        ${V.listasSaldo ? `<section class="cartao">
+          <div class="agrupa-topo">
+            <h3>Saldo positivo × negativo</h3>
+            <label>Saldo considerado <select data-saldo-base>${V.listasSaldo.opcoes.map((o) => `<option value="${esc(o.id)}">${esc(o.rot)}</option>`).join("")}</select></label>
+          </div>
+          <p class="nota" data-saldo-nota></p>
+          <div class="listas-saldo">
+            <div class="lista-saldo pos"><div class="lista-topo"><b>Saldo positivo</b><span data-pos-resumo></span></div><div class="lista-corpo" data-pos></div></div>
+            <div class="lista-saldo neg"><div class="lista-topo"><b>Saldo negativo</b><span data-neg-resumo></span></div><div class="lista-corpo" data-neg></div></div>
+          </div>
+        </section>` : ""}
         ${caop ? `<section class="cartao"><h3>Orçado × Realizado por mês</h3><p class="nota" data-nota-mes></p><div data-grafico-mes></div></section>` : ""}
         <section class="cartao">
           <div class="agrupa-topo">
@@ -258,6 +278,8 @@
         t.checked = true;
         rotuloMulti(sec, c, []);
         render(id);
+      } else if (t.dataset.saldoBase != null) {
+        e.saldoBase = t.value; renderListasSaldo(id);
       } else if (t.dataset.versao != null) {
         e.versao = t.value; render(id);
       } else if (t.dataset.col != null && t.type === "checkbox") {
@@ -475,8 +497,38 @@
     if (!e.base) return;
     if (VISOES[id].especial === "caop") { renderCaop(id); return; }
     renderKpis(id);
+    if (VISOES[id].listasSaldo) renderListasSaldo(id);
     renderGrafico(id);
     renderTabela(id);
+  }
+
+  function renderListasSaldo(id) {
+    const V = VISOES[id], e = EST[id], b = e.base, sec = secao(id), cfg = V.listasSaldo;
+    const I = (n) => (b.idx[n] == null ? -1 : b.idx[n]);
+    let op = cfg.opcoes.find((o) => o.id === e.saldoBase) || cfg.opcoes[0];
+    if (op.col && I(op.col) < 0) op = cfg.opcoes[0];
+    $("[data-saldo-base]", sec).value = op.id;
+    const val = op.fn ? (l) => op.fn(l, I) : (l) => l[I(op.col)] || 0;
+    const L = filtradas(id).map((l) => ({ l, v: val(l) }));
+    const pos = L.filter((x) => x.v > 0.5).sort((a, b) => b.v - a.v);
+    const neg = L.filter((x) => x.v < -0.5).sort((a, b) => a.v - b.v);
+    const zero = L.length - pos.length - neg.length;
+    const cols = cfg.mostrar.map(I);
+    const [iN, iD, iR, iS, iE] = cols;
+    const item = (x) => {
+      const l = x.l;
+      const tip = `<b>${esc(l[iD])}</b><br>Elemento PEP: ${esc(l[iE])}<br>Orçamento: ${fmtBRL.format(l[I("Orçamento")] || 0)}<br>Total-JCPR: ${fmtBRL.format(l[I("Total-JCPR")] || 0)}<br>Saldo: ${fmtBRL.format(x.v)}`;
+      return `<div class="item-saldo" data-tip="${esc(tip)}">
+        <div class="is-txt"><b>${esc(l[iN])}</b> · ${esc(l[iD])}<div class="is-sub">${esc(l[iR])} · ${esc(l[iS])} · ${esc(l[iE])}</div></div>
+        <div class="is-val num${x.v < 0 ? " neg-txt" : ""}" title="${esc(fmtBRL.format(x.v))}">${fmtMi(x.v)}</div></div>`;
+    };
+    const resumo = (X) => fmtInt.format(X.length) + " elemento(s) · " + fmtMi(X.reduce((s, x) => s + x.v, 0));
+    $("[data-pos-resumo]", sec).textContent = resumo(pos);
+    $("[data-neg-resumo]", sec).textContent = resumo(neg);
+    $("[data-pos]", sec).innerHTML = pos.map(item).join("") || `<p class="nota">Nenhum elemento com saldo positivo.</p>`;
+    $("[data-neg]", sec).innerHTML = neg.map(item).join("") || `<p class="nota">Nenhum elemento com saldo negativo.</p>`;
+    $("[data-saldo-nota]", sec).textContent = (op.fn ? "Saldo = Orçamento − Total-JCPR, por elemento PEP. Negativo = gasto (realizado + compromisso) acima do orçamento. " : "Saldo = coluna " + op.col + " da planilha. ") +
+      (zero ? fmtInt.format(zero) + " elemento(s) com saldo zero ficam fora das listas. " : "") + "As listas respeitam os filtros e a busca.";
   }
 
   function renderKpis(id) {
