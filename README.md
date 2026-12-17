@@ -12,9 +12,19 @@ Painel HTML estático (GitHub Pages) para acompanhar o CAPEX do ano (RF, cadênc
 
 Sem Chrome/Edge: use **Modo alternativo** (lê a pasta, não grava) ou **📄 Abrir planilha**.
 
+## Abas (menu à esquerda)
+| Aba | Planilha procurada na pasta (pelo nome) |
+|---|---|
+| Saldo | arquivo com “saldo” no nome (aba BI) |
+| Compromisso | arquivo com “compromisso” no nome |
+| CAPEX › Projetos RF 2027 | arquivo com “capex” no nome (sem “CAOP”) |
+| CAPEX › Orçado × Realizado 2026 | arquivo com “CAOP” no nome |
+| Nível de PEP | arquivo com “PEP” no nome |
+
 ## Arquivos
 - `index.html` — página do painel.
-- `assets/painel.js` — leitura da planilha, filtros, gráficos e tabela.
+- `assets/painel.js` — aba CAPEX › Projetos RF 2027 (leitura, filtros, gráficos, tabela e acompanhamento).
+- `assets/abas.js` — menu lateral e abas Saldo, Compromisso, Orçado × Realizado e Nível de PEP.
 - `assets/painel.css` — visual (paleta Águas do Rio / Aegea).
 - `assets/pasta-conectada.js` — conexão com a pasta (File System Access API).
 - `assets/xlsx.full.min.js` — SheetJS 0.18.5 (Apache-2.0), leitura de .xlsx.

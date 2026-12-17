@@ -1,5 +1,15 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v7 — 17/12/2026
+- **Menu lateral** (à esquerda, na vertical) com as abas **Saldo**, **Compromisso**, **CAPEX** e **Nível de PEP**. O menu pode ser recolhido no botão «, e o painel lembra a última aba aberta.
+- Cada aba procura a planilha dela na pasta conectada (também nas subpastas), pelo nome do arquivo: “saldo”, “compromisso”, “CAOP” e “PEP”. Se houver mais de uma, aparece uma lista para escolher. Cada aba também tem “📄 Abrir planilha”.
+- **Saldo** (aba BI da planilha): filtros sup, Rep e Responsável; indicadores Orçamento, Total-JCPR, Total+JCPR, Saldo-JCPR e Saldo+JCPR com os nomes do relatório do SAP, sem alteração. Responsável com grafias diferentes só na caixa (“Yuri” × “YURI”) é juntado.
+- **Compromisso**: filtros por superintendência, responsabilidade, exercício, tipo, tipo de documento e grupo macro; indicadores de valor, itens, fornecedores e projetos; resumo por fornecedor, projeto, grupo de mercadoria, classificação R4 ou mês do débito.
+- **CAPEX** ganhou duas visões: “Projetos RF 2027” (o painel de antes, igual à v6) e “Orçado × Realizado 2026” (planilha CAPEX_CAOP). Na segunda, o orçado é sempre de **uma versão por vez** (RF3T26 por padrão), porque o realizado se repete em cada versão. Realizado acima do orçado aparece em laranja (desfavorável). Desvio % = (realizado − orçado) / |orçado|.
+- **Nível de PEP**: contagem por nível, status geral (liberado, bloqueado, aberto) e divergência PS × IM (algum dos checks Bloco, Sup. ou Resp. = FALSO); tabela com recuo por nível.
+- As tabelas das abas novas cabem na largura da tela (1280 px ou mais) e têm escolha de colunas e exportação CSV.
+- O painel de Projetos RF 2027 ignora a planilha CAOP na hora de escolher o arquivo; o resto dele ficou igual à v6.
+
 ## v6 — 16/12/2026
 - O acompanhamento deve ser gravado em **Planejamento Leste - 2027/capex2027_acompanhamento.json**. O painel mostra o caminho exato onde está gravando e, se a pasta conectada for outra (ex.: a subpasta “2027_CAPEX”), mostra um aviso em laranja pedindo para conectar “Planejamento Leste - 2027”.
 - Ao conectar “Planejamento Leste - 2027”, a planilha continua sendo lida da subpasta, e os acompanhamentos já gravados numa subpasta são trazidos para o arquivo da pasta principal no próximo salvamento (em conflito, fica o mais recente). O arquivo antigo da subpasta não é apagado.

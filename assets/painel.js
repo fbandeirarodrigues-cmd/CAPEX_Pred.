@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v6";
+  const VERSAO = "v7";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -133,7 +133,12 @@
   }
 
   async function aoConectar(r) {
-    const planilhas = r.arquivos.filter((a) => /\.xlsx?$/i.test(a.nome));
+    // Abas Saldo, Compromisso e Nível de PEP procuram as planilhas delas na mesma pasta.
+    if (window.AbasPainel) window.AbasPainel.aoConectar(r, pasta);
+    const todas = r.arquivos.filter((a) => /\.xlsx?$/i.test(a.nome));
+    // Planilha de projetos RF: tem "capex" no nome e não é a de Orçado × Realizado (CAOP).
+    const soCapex = todas.filter((a) => { const n = a.nome.split("/").pop(); return /capex/i.test(n) && !/caop/i.test(n); });
+    const planilhas = soCapex.length ? soCapex : todas;
     E.arquivos = planilhas;
     E.gravavel = r.gravavel;
     E.pastaNome = r.pasta;
@@ -638,7 +643,7 @@
     }
     const sv = ev.target.closest("[data-salvar]");
     if (sv) { salvarAcomp(sv.dataset.salvar); return; }
-    const th = ev.target.closest("th[data-ordem]");
+    const th = ev.target.closest("#tabela th[data-ordem]");
     if (th) {
       const k = th.dataset.ordem;
       E.ordem = { col: k, dir: E.ordem.col === k ? -E.ordem.dir : (COL_TAB.find((x) => x[0] === k)[2] === "n" ? -1 : 1) };
@@ -667,6 +672,11 @@
   $("#inpArquivo").addEventListener("change", async (ev) => {
     const f = ev.target.files && ev.target.files[0];
     if (!f) return;
+    if (window.AbasPainel && window.AbasPainel.ativa() !== "capex") {
+      await window.AbasPainel.abrirArquivo(f);
+      ev.target.value = "";
+      return;
+    }
     try {
       aplicaBase(lerPlanilha(await f.arrayBuffer()), { tipo: "arquivo", nome: f.name, modificado: new Date(f.lastModified) });
       if (!(pasta && pasta.handleAtual)) carregaAcompanhamento();
