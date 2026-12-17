@@ -308,3 +308,7 @@ body.menu-recolhido .menu-item { padding-left: 10px; }
 .marca-orc { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: var(--ink, #1e293b); border-radius: 2px; }
 .legenda .leg-traco { width: 3px !important; height: 14px !important; background: var(--ink, #1e293b) !important; border-radius: 1px; }
 @media (max-width: 1000px) { .barras-proj .barra-linha { grid-template-columns: 160px 1fr 80px; } }
+
+/* Botão "Colunas" da tabela de projetos RF */
+.multi-restaurar { display: block; width: 100%; margin-top: 6px; padding: 6px 8px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--blue); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.multi-restaurar:hover { text-decoration: underline; }

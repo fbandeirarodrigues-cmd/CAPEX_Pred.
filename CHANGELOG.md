@@ -1,5 +1,9 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v13 — 17/12/2026
+- Projetos RF 2027: botão **Colunas** na tabela, igual ao das outras abas. Liga e desliga cada coluna; a escolha fica guardada no navegador. Novas colunas opcionais: Unidade, Tipo de projeto e Tipo Macro. “Voltar ao padrão” restaura as colunas iniciais. A coluna Projeto fica sempre visível.
+- Corrigido: em telas de 1366 px com o menu lateral aberto, a coluna Projeto ficava espremida (cerca de 7 px). Agora ela tem pelo menos 220 px; se não couber tudo, a tabela rola para o lado. Larguras das colunas ajustadas: sem rolagem a partir de 1536 px, ou em 1366 px com o menu recolhido.
+
 ## v12 — 17/12/2026
 - CAPEX › Orçado × Realizado 2026: o gráfico “por grupo” agora abre agrupado por **projeto**. Cada projeto tem uma barra só, com o realizado empilhado por superintendência (Leste e Interior) e um traço marcando o orçado. Segue o filtro de Superintendência. Os outros agrupamentos (Unidade, Tipo de Projeto…) continuam no seletor.
 - Percentual de desvio acima do orçado nos gráficos volta a aparecer em laranja.

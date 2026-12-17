@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v12";
+  const VERSAO = "v13";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -469,13 +469,33 @@
   // ---------- Tabela ----------
   // [chave de ordenação, título, tipo, largura]. Tipo: t texto, n número, s situação.
   const COL_TAB = [
-    ["sup", "Sup. / Bloco", "t", "78px"], ["sac", "Projeto", "t", ""], ["aegea", "Tipo AEGEA", "t", "10%"],
-    ["resp", "Resp. PEP", "t", "84px"], ["focal", "Ponto focal", "t", "9%"], ["prior", "Prior.", "t", "60px"],
-    ["rfAno", "RF ANO", "n", "82px"], ["rfTri", "RF tri", "n", "74px"], ["rfSem", "RF 1º sem", "n", "80px"], ["h2", "RF 2º sem", "n", "80px"],
-    ["contratado", "Contratado", "s", "106px"], ["projEng", "Proj. eng.", "s", "72px"], ["desap", "Desapr.", "s", "64px"], ["lic", "Licenças", "s", "64px"],
+    ["sup", "Sup. / Bloco", "t", "66px"], ["sac", "Projeto", "t", ""], ["aegea", "Tipo AEGEA", "t", "96px"],
+    ["resp", "Resp. PEP", "t", "76px"], ["focal", "Ponto focal", "t", "88px"], ["prior", "Prior.", "t", "54px"],
+    ["rfAno", "RF ANO", "n", "80px"], ["rfTri", "RF tri", "n", "74px"], ["rfSem", "RF 1º sem", "n", "78px"], ["h2", "RF 2º sem", "n", "78px"],
+    ["contratado", "Contratado", "s", "90px"], ["projEng", "Proj. eng.", "s", "64px"], ["desap", "Desapr.", "s", "62px"], ["lic", "Licenças", "s", "62px"],
+    // Opcionais (desmarcadas no início; ligam pelo botão "Colunas")
+    ["unidade", "Unidade", "t", "110px"], ["tipoProj", "Tipo de projeto", "t", "110px"], ["macro", "Tipo Macro", "t", "90px"],
   ];
+  const COL_OPCIONAIS = ["unidade", "tipoProj", "macro"];
+  // Nome completo de cada coluna na lista "Colunas"
+  const NOME_COL = { sup: "Superintendência / Bloco", sac: "Projeto (SAC e descrição)", resp: "Responsabilidade PEP", prior: "Prioritário", rfTri: "RF tri", rfSem: "RF 1º sem", h2: "RF 2º sem", projEng: "Projeto de engenharia", desap: "Desapropriação" };
+  const CHAVE_COLS = ESCOPO + "__colunas_rf";
+  const colsPadrao = () => COL_TAB.map((c) => c[0]).filter((k) => !COL_OPCIONAIS.includes(k));
+  let colsVisiveis;
+  try { colsVisiveis = JSON.parse(localStorage.getItem(CHAVE_COLS) || "null"); } catch (e) { colsVisiveis = null; }
+  if (!Array.isArray(colsVisiveis)) colsVisiveis = colsPadrao();
+  const colsAtivas = () => COL_TAB.filter((c) => c[0] === "sac" || colsVisiveis.includes(c[0]));
 
-  function selo(v) { return `<span class="selo ${classeStatus(v)}">${esc(v || "vazio")}</span>`; }
+  function montaColunasRF() {
+    const painel = $("#colunasRF .multi-painel");
+    painel.innerHTML = COL_TAB.map(([k, n]) => {
+      const nome = k === "rfAno" ? "RF " + (E.ano || "ANO") : NOME_COL[k] || n;
+      const fixa = k === "sac";
+      return `<label class="multi-op"${fixa ? ' title="Sempre visível"' : ""}><input type="checkbox" data-col-rf value="${k}"${fixa || colsVisiveis.includes(k) ? " checked" : ""}${fixa ? " disabled" : ""}> ${esc(nome)}</label>`;
+    }).join("") + `<button type="button" class="multi-restaurar" data-col-rf-padrao>Voltar ao padrão</button>`;
+  }
+
+  function selo(v) { return `<span class="selo ${classeStatus(v)}" title="${esc(v || "vazio")}">${esc(v || "vazio")}</span>`; }
   const seloSup = (r) => `<span class="selo ${r.sup === "Leste" ? "leste" : "interior"}">${esc(r.sup)}</span>`;
   function nomeCurto(n) {
     const p = String(n || "").split(/\s+/).filter(Boolean);
@@ -490,16 +510,22 @@
     const tipo = (COL_TAB.find((c) => c[0] === col) || [])[2];
     const chave = (r) => (col === "sup" ? r.sup + "|" + r.bloco : r[col]);
     L.sort((a, b) => (tipo === "n" ? (a[col] - b[col]) : String(chave(a)).localeCompare(String(chave(b)), "pt-BR", { numeric: true })) * dir);
+    const COLS = colsAtivas();
     $("#qtdTabela").textContent = L.length + " linha(s)";
-    $("#tabela colgroup").innerHTML = COL_TAB.map((c) => `<col${c[3] ? ` style="width:${c[3]}"` : ""}>`).join("");
-    $("#tabela thead").innerHTML = "<tr>" + COL_TAB.map(([k, n, t]) => {
+    $("#tabela colgroup").innerHTML = COLS.map((c) => `<col${c[3] ? ` style="width:${c[3]}"` : ""}>`).join("");
+    // A coluna Projeto fica com o que sobra: garante pelo menos 220 px (com colunas a mais, a tabela rola para o lado).
+    const px = COLS.reduce((t, c) => t + (/px$/.test(c[3]) ? parseFloat(c[3]) : 0), 0);
+    const pct = COLS.reduce((t, c) => t + (/%$/.test(c[3]) ? parseFloat(c[3]) / 100 : 0), 0);
+    $("#tabela").style.minWidth = Math.ceil((px + 220) / Math.max(1 - pct, 0.2)) + "px";
+    $("#tabela thead").innerHTML = "<tr>" + COLS.map(([k, n, t]) => {
       const nome = k === "rfAno" ? "RF " + E.ano : n;
       const seta = col === k ? ` <span class="seta">${dir > 0 ? "▲" : "▼"}</span>` : "";
       return `<th data-ordem="${k}" class="${t === "n" ? "num" : ""}">${esc(nome)}${seta}</th>`;
     }).join("") + "</tr>";
+    if ($("#colunasRF .multi-painel").hidden) montaColunasRF();
     $("#tabela tbody").innerHTML = L.map((r) => {
       const temAcomp = E.acomp[r.id] && E.acomp[r.id].texto;
-      const cels = COL_TAB.map(([k, , t]) => {
+      const cels = COLS.map(([k, , t]) => {
         if (k === "sup") return `<td>${seloSup(r)}<div class="sub">${esc(blocoCurto(r.bloco))}</div></td>`;
         if (k === "sac") return `<td class="proj"><b>${esc(r.sac)}</b>${temAcomp ? ' <span class="marca-acomp" title="Tem acompanhamento">✎</span>' : ""}<div>${esc(r.desc)}</div></td>`;
         if (k === "focal") return `<td title="${esc(r.focal)}">${esc(nomeCurto(r.focal))}</td>`;
@@ -511,7 +537,7 @@
       return `<tr class="linha" data-id="${esc(r.id)}" title="Clique para ver o detalhe e o acompanhamento">${cels}</tr>`;
     }).join("");
     const tot = (k) => fmtNum.format(soma(L, (r) => r[k]));
-    $("#tabela tfoot").innerHTML = "<tr>" + COL_TAB.map(([k, , t], i) => {
+    $("#tabela tfoot").innerHTML = "<tr>" + COLS.map(([k, , t], i) => {
       if (i === 0) return `<td>Total</td>`;
       return t === "n" ? `<td class="num">${tot(k)}</td>` : "<td></td>";
     }).join("") + "</tr>";
@@ -642,6 +668,18 @@
     }
     const kt = ev.target.dataset && ev.target.dataset.multiTodos;
     if (kt) { E.filtros[kt] = []; $$(`input[data-multi="${kt}"]`).forEach((i) => (i.checked = false)); ev.target.checked = true; atualizaMulti(kt); render(); }
+  });
+  $("#colunasRF").addEventListener("change", (ev) => {
+    if (!ev.target.matches("[data-col-rf]")) return;
+    colsVisiveis = $$("#colunasRF input[data-col-rf]:checked").map((i) => i.value);
+    try { localStorage.setItem(CHAVE_COLS, JSON.stringify(colsVisiveis)); } catch (e) { /* ok */ }
+    renderTabela();
+  });
+  $("#colunasRF").addEventListener("click", (ev) => {
+    if (!ev.target.closest("[data-col-rf-padrao]")) return;
+    colsVisiveis = colsPadrao();
+    try { localStorage.setItem(CHAVE_COLS, JSON.stringify(colsVisiveis)); } catch (e) { /* ok */ }
+    montaColunasRF(); renderTabela();
   });
   $("#busca").addEventListener("input", (ev) => { E.busca = ev.target.value; render(); });
   $("#btnLimpar").addEventListener("click", () => { E.filtros = {}; E.busca = ""; $("#busca").value = ""; montaFiltros(); render(); });
