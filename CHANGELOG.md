@@ -1,5 +1,9 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v11 — 17/12/2026
+- Quando a pasta conectada não é a “Planejamento Leste - 2027”, aparece uma faixa fixa com o passo a passo para trocar (a janela de escolha costuma abrir dentro da pasta anterior; é preciso subir um nível) e um botão para conectar.
+- Se a mesma pasta for escolhida de novo, a faixa avisa. Ao conectar a pasta certa, a faixa some e aparece a confirmação.
+
 ## v10 — 17/12/2026
 - Corrigido: quando o painel abria em outra aba (Saldo, Compromisso, PEP ou Orçado × Realizado) e depois se ia para **CAPEX › Projetos RF 2027**, os filtros (Superintendência, Tipo Macro etc.) ficavam vazios e os indicadores e gráficos não apareciam. A causa era a troca do título do topo, que apagava o campo do ano usado pelo painel RF. Agora o título tem uma parte para cada caso e só alterna qual aparece.
 - Nada mais mudou em relação à v9.

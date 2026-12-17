@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v10";
+  const VERSAO = "v11";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -145,9 +145,7 @@
     // Acompanhamentos gravados antes numa subpasta (ex.: quando a pasta conectada era "2027_CAPEX").
     E.jsonsSub = r.arquivos.filter((a) => a.nome.toLowerCase().endsWith("/" + ARQ_ACOMP));
     $("#btnAlt").hidden = true;
-    if (!pastaCerta()) {
-      aviso("Pasta conectada: “" + r.pasta + "”. O acompanhamento é gravado nela. Para gravar em “" + PASTA_ALVO + "”, clique em “Conectar pasta” e escolha essa pasta.", true);
-    }
+    mostraFaixaPasta(r);
     if (!planilhas.length) {
       aviso("A pasta “" + r.pasta + "” não tem planilhas .xlsx. Confira se escolheu “Planejamento Leste - 2027”.", true);
       return;
@@ -173,6 +171,21 @@
   }
 
   const pastaCerta = () => norm(E.pastaNome) === norm(PASTA_ALVO);
+
+  // Faixa fixa com o passo a passo quando a pasta conectada não é a "Planejamento Leste - 2027".
+  let pastaAnterior = null;
+  function mostraFaixaPasta(r) {
+    const faixa = $("#faixaPasta");
+    const errada = !!(pasta && pasta.handleAtual) && !pastaCerta();
+    faixa.hidden = !errada;
+    if (errada) {
+      faixa.querySelectorAll("[data-pasta-atual]").forEach((el) => { el.textContent = r.pasta; });
+      faixa.querySelector("[data-repetiu]").hidden = !(r.escolhida && pastaAnterior && norm(pastaAnterior) === norm(r.pasta));
+    } else if (r.escolhida && pastaAnterior && norm(pastaAnterior) !== norm(r.pasta)) {
+      aviso("Pasta “" + r.pasta + "” conectada. O acompanhamento agora é gravado nela.", false);
+    }
+    pastaAnterior = r.pasta;
+  }
 
   // Junta dois conjuntos de acompanhamento; em conflito fica o mais recente.
   function juntaAcomp(base, extra) {
@@ -661,9 +674,10 @@
       return;
     }
     const r = await pasta.escolher();
-    if (r) aoConectar(r);
+    if (r) { r.escolhida = true; aoConectar(r); }
     else $("#btnAlt").hidden = false;
   });
+  $("#btnTrocarPasta").addEventListener("click", () => $("#btnPasta").click());
   $("#btnAlt").addEventListener("click", async () => {
     if (!pasta) return;
     const r = await pasta.escolherClassico();
