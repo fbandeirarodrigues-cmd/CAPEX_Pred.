@@ -675,31 +675,36 @@
         }).join("") + `</div>`;
     }
 
-    // Tabela por projeto
-    const iU = I("Unidade"), iT = I("Tipo de Projeto"), iS = I("Superintendência"), iRp = I("Responsabilidade PEP");
+    // Tabela por projeto (uma linha por descrição do projeto, somando todas as unidades)
+    const iT = I("Tipo de Projeto"), iS = I("Superintendência"), iRp = I("Responsabilidade PEP");
     const pp = {};
     for (const l of L) {
-      const k = l[iP] + "|" + (iU >= 0 ? l[iU] : "");
-      if (!pp[k]) pp[k] = { proj: l[iP], uni: iU >= 0 ? l[iU] : "", sup: iS >= 0 ? l[iS] : "", tipo: iT >= 0 ? l[iT] : "", resp: iRp >= 0 ? l[iRp] : "", o: 0, r: 0 };
+      const k = String(l[iP]);
+      if (!pp[k]) pp[k] = { proj: l[iP], sups: new Set(), tipos: new Set(), resps: new Set(), o: 0, r: 0 };
+      if (iS >= 0 && l[iS]) pp[k].sups.add(l[iS]);
+      if (iT >= 0 && l[iT]) pp[k].tipos.add(l[iT]);
+      if (iRp >= 0 && l[iRp]) pp[k].resps.add(l[iRp]);
       pp[k].o += l[iO] || 0; pp[k].r += l[iR] || 0;
     }
+    const junta = (st) => [...st].sort((a, b) => String(a).localeCompare(String(b), "pt-BR")).join(" / ");
+    for (const x of Object.values(pp)) { x.sup = junta(x.sups); x.tipo = junta(x.tipos); x.resp = junta(x.resps); }
     let linhas = Object.values(pp).map((x) => Object.assign(x, { d: x.r - x.o, p: desvio(x.o, x.r) }));
     const ord = e.ordem || { col: "absd", dir: -1 };
     const val = (x) => (ord.col === "absd" ? Math.abs(x.d) : x[ord.col]);
     linhas.sort((x, y) => { const p = val(x), q = val(y); return (typeof p === "number" ? (p ?? -1e18) - (q ?? -1e18) : String(p).localeCompare(String(q), "pt-BR", { numeric: true })) * ord.dir; });
     filtroAtivo(id);
     $("[data-qtd]", sec).textContent = fmtInt.format(linhas.length) + " projeto(s)";
-    const cab = [["sup", "Sup.", ""], ["uni", "Unidade", ""], ["proj", "Projeto", ""], ["tipo", "Tipo de projeto", ""], ["resp", "Resp. PEP", ""], ["o", "Orçado", "num"], ["r", "Realizado", "num"], ["d", "Realizado − Orçado", "num"], ["p", "Desvio %", "num"]];
+    const cab = [["sup", "Sup.", ""], ["proj", "Projeto", ""], ["tipo", "Tipo de projeto", ""], ["resp", "Resp. PEP", ""], ["o", "Orçado", "num"], ["r", "Realizado", "num"], ["d", "Realizado − Orçado", "num"], ["p", "Desvio %", "num"]];
     $("thead", sec).innerHTML = "<tr>" + cab.map(([k, n, c]) => `<th data-ordem="${k}" class="${c}">${esc(n)}${ord.col === k ? ` <span class="seta">${ord.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("") + "</tr>";
     $("tbody", sec).innerHTML = linhas.slice(0, MAX_LINHAS).map((x) => `<tr>
-      <td>${esc(x.sup)}</td><td>${esc(x.uni)}</td><td>${esc(x.proj)}</td><td>${esc(x.tipo)}</td><td>${esc(x.resp)}</td>
+      <td>${esc(x.sup)}</td><td>${esc(x.proj)}</td><td>${esc(x.tipo)}</td><td>${esc(x.resp)}</td>
       <td class="num">${fmtInt.format(x.o)}</td><td class="num">${fmtInt.format(x.r)}</td>
       <td class="num${x.d > 0.5 ? " neg-txt" : ""}">${(x.d > 0.5 ? "+" : "") + fmtInt.format(x.d)}</td>
       <td class="num${x.p > 0 ? " neg-txt" : ""}">${x.p == null ? "—" : (x.p > 0 ? "+" : "") + fmtPct.format(x.p)}</td></tr>`).join("");
     const TO = linhas.reduce((s, x) => s + x.o, 0), TR = linhas.reduce((s, x) => s + x.r, 0), TP = desvio(TO, TR);
-    $("tfoot", sec).innerHTML = `<tr><td>Total</td><td></td><td></td><td></td><td></td><td class="num">${fmtInt.format(TO)}</td><td class="num">${fmtInt.format(TR)}</td><td class="num">${fmtInt.format(TR - TO)}</td><td class="num">${TP == null ? "—" : fmtPct.format(TP)}</td></tr>`;
+    $("tfoot", sec).innerHTML = `<tr><td>Total</td><td></td><td></td><td></td><td class="num">${fmtInt.format(TO)}</td><td class="num">${fmtInt.format(TR)}</td><td class="num">${fmtInt.format(TR - TO)}</td><td class="num">${TP == null ? "—" : fmtPct.format(TP)}</td></tr>`;
     $("[data-nota-tabela]", sec).textContent = (linhas.length > MAX_LINHAS ? "Mostrando os " + MAX_LINHAS + " primeiros; o total considera todos. " : "") +
-      "Ordenado pela maior diferença (para mais ou para menos). Realizado acima do orçado é desfavorável e aparece em laranja. Projeto sem orçado não tem desvio %.";
+      "Uma linha por projeto, somando todas as unidades. Ordenado pela maior diferença (para mais ou para menos). Realizado acima do orçado é desfavorável e aparece em laranja. Projeto sem orçado não tem desvio %.";
     e.caopLinhas = linhas;
   }
 
@@ -711,8 +716,8 @@
     const n = (v) => (typeof v === "number" ? String(Math.round(v * 100) / 100).replace(".", ",") : q(v));
     let linhas;
     if (VISOES[id].especial === "caop") {
-      linhas = [["Superintendência", "Unidade", "Projeto", "Tipo de projeto", "Resp. PEP", "Orçado", "Realizado", "Realizado - Orçado", "Desvio %"].map(q).join(";")]
-        .concat((e.caopLinhas || []).map((x) => [q(x.sup), q(x.uni), q(x.proj), q(x.tipo), q(x.resp), n(x.o), n(x.r), n(x.d), x.p == null ? "" : n(x.p)].join(";")));
+      linhas = [["Superintendência", "Projeto", "Tipo de projeto", "Resp. PEP", "Orçado", "Realizado", "Realizado - Orçado", "Desvio %"].map(q).join(";")]
+        .concat((e.caopLinhas || []).map((x) => [q(x.sup), q(x.proj), q(x.tipo), q(x.resp), n(x.o), n(x.r), n(x.d), x.p == null ? "" : n(x.p)].join(";")));
     } else {
       linhas = [b.colunas.map((c) => q(c.nome)).join(";")].concat(ordena(id, filtradas(id)).map((l) => l.map((v) => (v instanceof Date ? q(v.toLocaleDateString("pt-BR")) : n(v))).join(";")));
     }

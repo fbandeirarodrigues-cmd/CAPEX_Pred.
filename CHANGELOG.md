@@ -1,5 +1,10 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v8 — 17/12/2026
+- CAPEX › Orçado × Realizado 2026: a tabela de projetos não tem mais a coluna **Unidade** e passa a ter **uma linha por descrição do projeto**, somando todas as unidades (ex.: o Projeto 205 aparece uma vez só). Foram de 555 para 137 linhas na versão RF3T26; o total não muda.
+- Quando um projeto aparece nas duas superintendências, a coluna Sup. mostra “Interior / Leste”. O CSV segue o mesmo formato.
+- Gráficos, filtros (inclusive o de Unidade) e as outras abas ficaram iguais à v7.
+
 ## v7 — 17/12/2026
 - **Menu lateral** (à esquerda, na vertical) com as abas **Saldo**, **Compromisso**, **CAPEX** e **Nível de PEP**. O menu pode ser recolhido no botão «, e o painel lembra a última aba aberta.
 - Cada aba procura a planilha dela na pasta conectada (também nas subpastas), pelo nome do arquivo: “saldo”, “compromisso”, “CAOP” e “PEP”. Se houver mais de uma, aparece uma lista para escolher. Cada aba também tem “📄 Abrir planilha”.

@@ -231,12 +231,11 @@ body.menu-recolhido .menu-item { padding-left: 10px; }
 .tabela-rolagem.generica td.num { overflow-wrap: normal; }
 .tabela-rolagem.generica td.nw { white-space: nowrap; overflow-wrap: normal; }
 #capex-caop table { table-layout: fixed; }
-#capex-caop th:nth-child(1) { width: 64px; }
-#capex-caop th:nth-child(2) { width: 15%; }
-#capex-caop th:nth-child(4) { width: 14%; }
-#capex-caop th:nth-child(5) { width: 96px; }
-#capex-caop th:nth-child(6), #capex-caop th:nth-child(7), #capex-caop th:nth-child(8) { width: 100px; }
-#capex-caop th:nth-child(9) { width: 76px; }
+#capex-caop th:nth-child(1) { width: 96px; }
+#capex-caop th:nth-child(3) { width: 15%; }
+#capex-caop th:nth-child(4) { width: 110px; }
+#capex-caop th:nth-child(5), #capex-caop th:nth-child(6), #capex-caop th:nth-child(7) { width: 108px; }
+#capex-caop th:nth-child(8) { width: 76px; }
 
 @media (max-width: 800px) {
   body { display: block; }
