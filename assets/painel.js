@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v11";
+  const VERSAO = "v12";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;

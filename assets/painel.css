@@ -273,6 +273,7 @@ body.menu-recolhido .menu-item { padding-left: 10px; }
 .duplas { display: flex; flex-direction: column; gap: 2px; }
 .duplas .barra-trilho { height: 10px; }
 .sub-val { font-size: 11px; color: var(--muted); }
+.sub-val.neg-txt { color: var(--laranja-texto); font-weight: 600; }
 .filtros-nota { margin: 0 0 0 auto; align-self: center; }
 .multi-direita { left: auto; right: 0; max-height: 360px; overflow-y: auto; }
 .tabela-acoes .multi-btn { padding-top: 6px; padding-bottom: 6px; }
@@ -299,3 +300,11 @@ body.menu-recolhido .menu-item { padding-left: 10px; }
 .is-sub { color: var(--azul-claro); font-size: 11px; margin-top: 2px; }
 .is-val { white-space: nowrap; font-weight: 600; }
 @media (max-width: 900px) { .listas-saldo { grid-template-columns: 1fr; } }
+
+/* Orçado × Realizado por projeto: realizado empilhado por sup. + traço do orçado */
+.barras-proj .barra-linha { grid-template-columns: 300px 1fr 96px; }
+.barra-empilhada { position: relative; height: 18px; }
+.barra-empilhada .barra-trilho { height: 18px; }
+.marca-orc { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: var(--ink, #1e293b); border-radius: 2px; }
+.legenda .leg-traco { width: 3px !important; height: 14px !important; background: var(--ink, #1e293b) !important; border-radius: 1px; }
+@media (max-width: 1000px) { .barras-proj .barra-linha { grid-template-columns: 160px 1fr 80px; } }

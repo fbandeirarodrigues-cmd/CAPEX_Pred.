@@ -89,7 +89,7 @@
       nome: "CAPEX · Orçado × Realizado", padrao: /caop/i, dica: "“CAOP” no nome", especial: "caop",
       ajustes: { "Superintendência": SUP },
       filtros: ["Superintendência", "Unidade", "Grupo Macro", "Responsabilidade PEP", "Tipo de Projeto"],
-      grupos: ["Unidade", "Tipo de Projeto", "Responsabilidade PEP", "Grupo Macro", "Superintendência"],
+      grupos: ["Projeto com Descrição", "Unidade", "Tipo de Projeto", "Responsabilidade PEP", "Grupo Macro", "Superintendência"],
     },
     pep: {
       nome: "Nível de PEP", padrao: /(^|[^a-z])pep([^a-z]|$)/i, dica: "“PEP” no nome",
@@ -229,7 +229,7 @@
             <label>Agrupar por <select data-grupo></select></label>
             ${caop ? "" : `<label>Somar <select data-soma></select></label>`}
           </div>
-          <p class="nota">Clique numa barra para filtrar a tabela. Mostra os 15 maiores; o resto entra em “Outros”.</p>
+          <p class="nota" data-nota-grafico>Clique numa barra para filtrar a tabela. Mostra os 15 maiores; o resto entra em “Outros”.</p>
           <div data-grafico></div>
         </section>
         <section class="cartao">
@@ -705,28 +705,57 @@
           <div class="col-rot">${rotMes(k)}</div></div>`;
       }).join("") + `</div>`;
 
-    // Por grupo
+    // Por grupo. Agrupando por projeto: uma barra por projeto (realizado empilhado por
+    // superintendência) com um traço no orçado.
     const g = e.grupo === "" ? -1 : +e.grupo;
     if (g >= 0) {
+      const iSup = I("Superintendência");
+      const porSup = iSup >= 0 && g !== iSup && b.colunas[g].nome === "Projeto com Descrição";
       const tg = {};
-      for (const l of LG) { const k = txtCel(l[g]); tg[k] = tg[k] || [0, 0]; tg[k][0] += l[iO] || 0; tg[k][1] += l[iR] || 0; }
-      let lista = Object.entries(tg).sort((x, y) => Math.max(y[1][0], y[1][1]) - Math.max(x[1][0], x[1][1]));
+      for (const l of LG) {
+        const k = txtCel(l[g]);
+        const x = (tg[k] = tg[k] || { o: 0, r: 0, s: {} });
+        x.o += l[iO] || 0; x.r += l[iR] || 0;
+        if (porSup) { const sv = txtCel(l[iSup]) || "(sem sup.)"; const y = (x.s[sv] = x.s[sv] || [0, 0]); y[0] += l[iO] || 0; y[1] += l[iR] || 0; }
+      }
+      let lista = Object.entries(tg).sort((x, y) => Math.max(y[1].o, y[1].r) - Math.max(x[1].o, x[1].r));
       if (lista.length > 15) {
-        const resto = lista.slice(15).reduce((s, x) => [s[0] + x[1][0], s[1] + x[1][1]], [0, 0]);
+        const resto = { o: 0, r: 0, s: {} };
+        for (const [, x] of lista.slice(15)) {
+          resto.o += x.o; resto.r += x.r;
+          for (const [sv, [o, r]] of Object.entries(x.s)) { const y = (resto.s[sv] = resto.s[sv] || [0, 0]); y[0] += o; y[1] += r; }
+        }
         lista = lista.slice(0, 15).concat([["Outros (" + (lista.length - 15) + ")", resto]]);
       }
-      const max = Math.max(...lista.flatMap(([, v]) => v.map(Math.abs)), 1);
-      $("[data-grafico]", sec).innerHTML = `<div class="legenda"><span><i style="background:#A7B5CB"></i>Orçado</span><span><i style="background:var(--marinho)"></i>Realizado</span><span><i style="background:var(--laranja)"></i>Realizado acima do orçado</span></div><div class="barras">` +
-        lista.map(([k, [o, r]]) => {
+      const ordSup = (sv) => (sv === "Leste" ? 0 : sv === "Interior" ? 1 : 2);
+      const corSup = (sv) => (sv === "Leste" ? "var(--serie-leste)" : sv === "Interior" ? "var(--serie-interior)" : "var(--azul-claro)");
+      const supsPresentes = porSup ? [...new Set(lista.flatMap(([, x]) => Object.keys(x.s)))].sort((x, y) => ordSup(x) - ordSup(y) || x.localeCompare(y, "pt-BR")) : [];
+      const max = Math.max(...lista.flatMap(([, x]) => [Math.abs(x.o), Math.abs(x.r)]), 1);
+      const legenda = porSup
+        ? supsPresentes.map((sv) => `<span><i style="background:${corSup(sv)}"></i>Realizado ${esc(sv)}</span>`).join("") + `<span><i class="leg-traco"></i>Orçado</span>`
+        : `<span><i style="background:#A7B5CB"></i>Orçado</span><span><i style="background:var(--marinho)"></i>Realizado</span><span><i style="background:var(--laranja)"></i>Realizado acima do orçado</span>`;
+      $("[data-grafico]", sec).innerHTML = `<div class="legenda">${legenda}</div><div class="barras${porSup ? " barras-proj" : ""}">` +
+        lista.map(([k, x]) => {
+          const { o, r } = x;
           const outros = /^Outros \(\d+\)$/.test(k);
           const p = desvio(o, r);
-          const tip = `<b>${esc(k)}</b><br>Orçado: ${fmtBRL.format(o)}<br>Realizado: ${fmtBRL.format(r)}<br>Desvio: ${p == null ? "—" : fmtPct.format(p)}`;
+          const partes = Object.entries(x.s).sort((u, v) => ordSup(u[0]) - ordSup(v[0]));
+          const tip = `<b>${esc(k)}</b><br>Orçado: ${fmtBRL.format(o)}<br>Realizado: ${fmtBRL.format(r)}<br>Desvio: ${p == null ? "—" : fmtPct.format(p)}` +
+            (porSup ? partes.map(([sv, [so2, sr2]]) => `<br>${esc(sv)}: realizado ${fmtBRL.format(sr2)} · orçado ${fmtBRL.format(so2)}`).join("") : "");
+          const corpo = porSup
+            ? `<div class="barra-empilhada"><div class="barra-trilho" style="width:${(Math.max(r, 0) / max) * 100}%">` +
+                partes.filter(([, [, rr]]) => rr > 0).map(([sv, [, rr]]) => `<div class="seg" style="flex:${rr} 0 0;background:${corSup(sv)}"></div>`).join("") +
+                `</div><div class="marca-orc" style="left:${(Math.max(o, 0) / max) * 100}%"></div></div>`
+            : `<div class="duplas"><div class="barra-trilho" style="width:${(Math.max(o, 0) / max) * 100}%"><div class="seg" style="flex:1 0 0;background:#A7B5CB"></div></div>
+              <div class="barra-trilho" style="width:${(Math.max(r, 0) / max) * 100}%"><div class="seg" style="flex:1 0 0;background:${r > o + 0.5 ? "var(--laranja)" : "var(--marinho)"}"></div></div></div>`;
           return `<div class="barra-linha dupla${outros ? "" : " clicavel"}${e.filtroGrupo === k ? " sel" : ""}"${outros ? "" : ` data-grupo-valor="${esc(k)}"`} data-tip="${esc(tip)}">
-            <div class="barra-rotulo" title="${esc(k)}">${esc(k)}</div>
-            <div class="duplas"><div class="barra-trilho" style="width:${(Math.max(o, 0) / max) * 100}%"><div class="seg" style="flex:1 0 0;background:#A7B5CB"></div></div>
-              <div class="barra-trilho" style="width:${(Math.max(r, 0) / max) * 100}%"><div class="seg" style="flex:1 0 0;background:${r > o + 0.5 ? "var(--laranja)" : "var(--marinho)"}"></div></div></div>
+            <div class="barra-rotulo" title="${esc(k)}">${esc(k)}</div>${corpo}
             <div class="barra-valor num">${fmtMi(r)}<div class="sub-val${p > 0 ? " neg-txt" : ""}">${p == null ? "—" : (p > 0 ? "+" : "") + fmtPct.format(p)}</div></div></div>`;
         }).join("") + `</div>`;
+      const nota = $("[data-nota-grafico]", sec);
+      if (nota) nota.textContent = porSup
+        ? "Uma barra por projeto: o realizado empilhado por superintendência e o traço no orçado. Percentual em laranja = realizado acima do orçado. Segue o filtro de Superintendência. Mostra os 15 maiores; o resto entra em “Outros”. Clique numa barra para filtrar a tabela."
+        : "Clique numa barra para filtrar a tabela. Mostra os 15 maiores; o resto entra em “Outros”.";
     }
 
     // Tabela por projeto (uma linha por descrição do projeto, somando todas as unidades)

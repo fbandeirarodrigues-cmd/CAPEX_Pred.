@@ -1,5 +1,9 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v12 — 17/12/2026
+- CAPEX › Orçado × Realizado 2026: o gráfico “por grupo” agora abre agrupado por **projeto**. Cada projeto tem uma barra só, com o realizado empilhado por superintendência (Leste e Interior) e um traço marcando o orçado. Segue o filtro de Superintendência. Os outros agrupamentos (Unidade, Tipo de Projeto…) continuam no seletor.
+- Percentual de desvio acima do orçado nos gráficos volta a aparecer em laranja.
+
 ## v11 — 17/12/2026
 - Quando a pasta conectada não é a “Planejamento Leste - 2027”, aparece uma faixa fixa com o passo a passo para trocar (a janela de escolha costuma abrir dentro da pasta anterior; é preciso subir um nível) e um botão para conectar.
 - Se a mesma pasta for escolhida de novo, a faixa avisa. Ao conectar a pasta certa, a faixa some e aparece a confirmação.
