@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v13";
+  const VERSAO = "v14";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -41,28 +41,70 @@
     ["contratado", "Contratado"], ["projEng", "Projeto de engenharia"], ["desap", "Desapropriação"], ["lic", "Licenças"],
   ];
 
-  function lerPlanilha(buffer) {
+  // Coluna do RF do ano: aceita "RF 2027", "RF2027", "RF_2027", "RF - 2027", "RF 2027 (R$)", "RF Ano 2027"...
+  // Não confunde com "RF Tri" / "RF 1º Sem.".
+  const ehParcial = (c) => /\b(tri|trim|sem|semestre|mes)\b/.test(c) || /\d\s*(º|o)?\s*(tri|sem)/.test(c);
+  function pontuaAno(c) {
+    if (!c || ehParcial(c)) return 0;
+    if (/^rf\s*[-_:]?\s*20\d\d$/.test(c)) return 3;
+    if (/^rf\b.*\b20\d\d\b/.test(c) || /^rf20\d\d/.test(c)) return 2;
+    if (/^rf\s*(ano|anual|total)$/.test(c)) return 1;
+    return 0;
+  }
+  function achaColAno(cab) {
+    let melhor = -1, pts = 0;
+    cab.forEach((c, i) => { const p = pontuaAno(c); if (p > pts) { pts = p; melhor = i; } });
+    return melhor;
+  }
+  const casa = (c, nomes, re) => nomes.includes(c) || (re ? re.test(c) : false);
+  const RE_COL = {
+    rfTri: /^rf\b.*\b(1\s*(º|o)?\s*)?(tri|trim|trimestre)\b/,
+    rfSem: /^rf\b.*\b1\s*(º|o)?\s*sem/,
+  };
+
+  function lerPlanilha(buffer, nomeArquivo) {
+    if (!buffer || !buffer.byteLength) {
+      throw new Error("O arquivo veio vazio. Se ele está no OneDrive, espere terminar de sincronizar (ou clique com o botão direito › “Sempre manter neste dispositivo”) e recarregue a página.");
+    }
     const wb = XLSX.read(buffer, { type: "array" });
-    // Escolhe a aba que tem a coluna RF <ano> (a primeira, se nenhuma tiver).
+    // Procura, em todas as abas, a linha de cabeçalho (até a 30ª) que tem a coluna RF do ano.
     let melhor = null;
+    const vistos = [];
     for (const nome of wb.SheetNames) {
       const m = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, defval: null, raw: true });
-      const iCab = m.findIndex((l) => l && l.some((c) => /^rf\s*20\d\d$/.test(norm(c))));
-      if (iCab >= 0) { melhor = { nome, m, iCab }; break; }
-      if (!melhor) melhor = { nome, m, iCab: 0 };
+      for (let i = 0; i < Math.min(m.length, 30); i++) {
+        const cab = (m[i] || []).map(norm);
+        const iAno = achaColAno(cab);
+        if (iAno < 0) continue;
+        const pts = pontuaAno(cab[iAno]) * 10 + ["sup", "desc", "rfTri", "rfSem"].filter((k) => cab.some((c) => casa(c, COLS[k], RE_COL[k]))).length;
+        if (!melhor || pts > melhor.pts) melhor = { nome, m, iCab: i, pts };
+        break;
+      }
+      const primeira = m.find((l) => l && l.filter((c) => c != null && c !== "").length >= 3);
+      vistos.push("aba “" + nome + "”: " + (primeira ? primeira.filter((c) => c != null && c !== "").slice(0, 12).map((c) => String(c).replace(/\s+/g, " ").trim()).join(" | ") : "(vazia)"));
     }
-    return converterMatriz(melhor.m, melhor.iCab);
+    if (!melhor) {
+      throw new Error("A planilha não tem a coluna “RF <ano>” (ex.: RF 2027). O que o painel encontrou — " + vistos.join(" · ") +
+        ". Se o arquivo estava aberto ou sincronizando no OneDrive, feche o Excel, espere sincronizar e recarregue (F5).");
+    }
+    return converterMatriz(melhor.m, melhor.iCab, nomeArquivo);
   }
 
-  function converterMatriz(m, iCab) {
+  function converterMatriz(m, iCab, nomeArquivo) {
     const cab = (m[iCab] || []).map(norm);
     const idx = {};
-    for (const [k, nomes] of Object.entries(COLS)) idx[k] = cab.findIndex((c) => nomes.includes(c));
-    const iAno = cab.findIndex((c) => /^rf\s*20\d\d$/.test(c));
+    for (const [k, nomes] of Object.entries(COLS)) {
+      idx[k] = cab.findIndex((c) => nomes.includes(c));
+      if (idx[k] < 0 && RE_COL[k]) idx[k] = cab.findIndex((c) => RE_COL[k].test(c));
+    }
+    const iAno = achaColAno(cab);
     if (iAno < 0) throw new Error("A planilha não tem a coluna “RF <ano>” (ex.: RF 2027).");
-    const ano = cab[iAno].replace(/\D/g, "");
+    const anoCab = (cab[iAno].match(/20\d\d/) || [])[0];
+    const anoArq = (String(nomeArquivo || "").match(/20\d\d/) || [])[0];
+    const ano = anoCab || anoArq || String(new Date().getFullYear() + 1);
     const faltando = ["sup", "desc", "rfTri", "rfSem"].filter((k) => idx[k] < 0);
-    if (faltando.length) throw new Error("Colunas não encontradas na planilha: " + faltando.join(", "));
+    const NOME_FALTA = { sup: "Superintendência", desc: "Descrição", rfTri: "RF Tri", rfSem: "RF 1 Sem." };
+    if (faltando.length) throw new Error("Colunas não encontradas na planilha: " + faltando.map((k) => NOME_FALTA[k]).join(", ") + ". Cabeçalho lido: " + (m[iCab] || []).filter((c) => c != null && c !== "").join(" | "));
 
     const v = (l, k) => (idx[k] >= 0 ? l[idx[k]] : null);
     const n = (x) => (typeof x === "number" ? x : x == null || x === "" ? 0 : Number(String(x).replace(/\./g, "").replace(",", ".")) || 0);
@@ -161,7 +203,7 @@
   async function carregaDaPasta(item) {
     try {
       const buf = await pasta.lerConteudo(item);
-      aplicaBase(lerPlanilha(buf), {
+      aplicaBase(lerPlanilha(buf, item.nome), {
         tipo: "pasta", nome: item.nome, pasta: E.pastaNome,
         modificado: item.modificado || (item.arquivo && new Date(item.arquivo.lastModified)),
       });
@@ -731,7 +773,7 @@
       return;
     }
     try {
-      aplicaBase(lerPlanilha(await f.arrayBuffer()), { tipo: "arquivo", nome: f.name, modificado: new Date(f.lastModified) });
+      aplicaBase(lerPlanilha(await f.arrayBuffer(), f.name), { tipo: "arquivo", nome: f.name, modificado: new Date(f.lastModified) });
       if (!(pasta && pasta.handleAtual)) carregaAcompanhamento();
     } catch (e) { aviso("Erro ao ler a planilha: " + (e.message || e), true); }
     ev.target.value = "";
