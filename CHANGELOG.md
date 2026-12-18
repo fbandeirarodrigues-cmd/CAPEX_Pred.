@@ -1,5 +1,11 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v16 — 18/12/2026
+- O acompanhamento (`capex2027_acompanhamento.json`) passa a ser gravado **sempre na pasta da planilha de CAPEX (2027_CAPEX)**, qualquer que seja a pasta conectada: a própria 2027_CAPEX ou uma pasta acima dela. Assim todos usam o mesmo arquivo, mesmo quando a pasta de cima tem outro nome em cada computador.
+- Acompanhamentos gravados antes em outra pasta (ex.: na “Planejamento Leste - 2027”) são lidos e entram no arquivo da 2027_CAPEX no próximo salvamento; o arquivo antigo não é apagado.
+- A faixa laranja agora só aparece quando a pasta conectada não tem a planilha de CAPEX. Textos de ajuda atualizados.
+- Planilha incompleta (OneDrive ainda baixando) é recusada com aviso, em vez de travar a página.
+
 ## v15 — 18/12/2026
 - Projetos RF: o painel lê o **novo formato da planilha** (um ano por coluna, de 2027 a 2031), sem deixar de ler o formato antigo (RF 2027, RF Tri, RF 1 Sem.).
   - Indicadores: RF 2027, Plano 2028, Plano 2029–2031, Total 2027–2031, Contratado ou em andamento e Sem contratação.

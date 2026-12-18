@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel CAPEX 2027 · Leste e Interior</title>
-<link rel="stylesheet" href="assets/painel.css?v=15">
+<link rel="stylesheet" href="assets/painel.css?v=16">
 </head>
 <body>
 <aside class="menu" aria-label="Abas do painel">
@@ -23,25 +23,23 @@
       <div class="fonte" id="fonte">Nenhuma base carregada</div>
     </div>
     <div class="topo-acoes">
-      <button id="btnPasta" class="btn-topo" type="button" title="Escolha a pasta “Planejamento Leste - 2027” no OneDrive">📁 Conectar pasta</button>
+      <button id="btnPasta" class="btn-topo" type="button" title="Escolha a pasta 2027_CAPEX (ou uma pasta acima dela) no OneDrive">📁 Conectar pasta</button>
       <button id="btnAlt" class="btn-topo" type="button" hidden title="Lê a pasta sem gravar (Firefox, celular)">Modo alternativo</button>
       <label class="btn-topo" title="Abrir a planilha direto, sem conectar pasta">📄 Abrir planilha<input id="inpArquivo" type="file" accept=".xlsx,.xls" hidden></label>
       <select id="selArquivo" class="sel-topo" hidden title="Planilha da pasta"></select>
-      <span class="versao">v15</span>
+      <span class="versao">v16</span>
     </div>
   </div>
-  <div class="dica-pasta">Pasta esperada: <b>OneDrive › Planejamento Leste - 2027</b>. Na primeira vez, clique em “Conectar pasta”, escolha essa pasta e marque “Permitir em todas as visitas”.</div>
+  <div class="dica-pasta">Pasta: <b>2027_CAPEX</b> no OneDrive, ou uma pasta acima dela. O acompanhamento é gravado sempre na pasta da planilha (2027_CAPEX). Na primeira vez, clique em “Conectar pasta” e marque “Permitir em todas as visitas”.</div>
 </header>
 
 <div id="aviso" class="aviso" hidden></div>
 <div id="faixaPasta" class="faixa-pasta" hidden>
   <div>
-    <b>O acompanhamento está sendo gravado na pasta “<span data-pasta-atual></span>”, e não em “Planejamento Leste - 2027”.</b>
-    <span data-repetiu hidden> Você escolheu de novo a mesma pasta.</span>
+    <b>A pasta “<span data-pasta-atual></span>” não tem a planilha de CAPEX.</b>
     <ol>
       <li>Clique em <b>Conectar pasta</b> (aqui ao lado).</li>
-      <li>A janela costuma abrir <b>dentro</b> da “<span data-pasta-atual></span>”. Clique na <b>seta ↑</b> (pasta acima), ou em “Planejamento Leste - 2027” na barra de endereço lá em cima.</li>
-      <li>Clique <b>uma vez</b> em “Planejamento Leste - 2027” (sem abrir) e depois em <b>Selecionar pasta</b>.</li>
+      <li>Escolha a pasta <b>2027_CAPEX</b>, ou uma pasta acima dela. O nome da pasta de cima pode ser diferente em cada computador; não tem problema.</li>
       <li>No aviso do navegador, clique em <b>Ver arquivos</b> e marque <b>Permitir em todas as visitas</b>.</li>
     </ol>
   </div>
@@ -52,9 +50,9 @@
   <section id="aba-capex" class="aba">
   <section id="vazio" class="vazio">
     <h2>Conecte a pasta para carregar o CAPEX</h2>
-    <p>O painel lê a planilha <b>Capex_Ano_2027_LesteInterior.xlsx</b> direto da pasta <b>Planejamento Leste - 2027</b> no seu OneDrive. Nada é enviado para a internet: a leitura acontece no seu navegador.</p>
+    <p>O painel lê a planilha de CAPEX (Capex_Ano_2027…xlsx) direto da pasta <b>2027_CAPEX</b> no seu OneDrive. Nada é enviado para a internet: a leitura acontece no seu navegador.</p>
     <ol>
-      <li>Clique em <b>📁 Conectar pasta</b> e escolha a pasta <b>Planejamento Leste - 2027</b>.</li>
+      <li>Clique em <b>📁 Conectar pasta</b> e escolha a pasta <b>2027_CAPEX</b>, ou uma pasta acima dela.</li>
       <li>Quando o Chrome/Edge perguntar, escolha <b>Permitir em todas as visitas</b>. Nas próximas vezes a pasta abre sozinha.</li>
       <li>Atualizou a planilha? Recarregue a página (F5).</li>
     </ol>
@@ -124,7 +122,7 @@
           <tfoot></tfoot>
         </table>
       </div>
-      <p class="nota">Clique numa linha para abrir o detalhe do projeto e registrar o acompanhamento. O acompanhamento é gravado em <b>Planejamento Leste - 2027/capex2027_acompanhamento.json</b> (na pasta conectada), para quem usa a mesma pasta.</p>
+      <p class="nota">Clique numa linha para abrir o detalhe do projeto e registrar o acompanhamento. O acompanhamento é gravado em <b>2027_CAPEX/capex2027_acompanhamento.json</b> (na pasta da planilha), para todos que usam a mesma pasta.</p>
     </section>
   </div>
   </section>
@@ -136,8 +134,8 @@
 <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 
 <script src="assets/xlsx.full.min.js"></script>
-<script src="assets/pasta-conectada.js?v=1"></script>
-<script src="assets/abas.js?v=15"></script>
-<script src="assets/painel.js?v=15"></script>
+<script src="assets/pasta-conectada.js?v=2"></script>
+<script src="assets/abas.js?v=16"></script>
+<script src="assets/painel.js?v=16"></script>
 </body>
 </html>

@@ -205,7 +205,7 @@
       </div>
       <div data-vazio class="vazio-aba">
         <h2>${esc(V.nome)}</h2>
-        <p>Nenhuma planilha encontrada. Ao conectar a pasta <b>Planejamento Leste - 2027</b>, esta visão usa o arquivo .xlsx mais recente com ${V.dica} (também em subpastas).</p>
+        <p>Nenhuma planilha encontrada. Ao conectar a pasta (a 2027_CAPEX ou uma pasta acima dela), esta visão usa o arquivo .xlsx mais recente com ${V.dica} (também em subpastas).</p>
         <p>Você também pode abrir a planilha direto em “📄 Abrir planilha”.</p>
       </div>
       <div data-conteudo hidden>
@@ -315,6 +315,7 @@
 
   // ---------- Leitura ----------
   function lerTabela(buffer, iFolha, V) {
+    if (window.planilhaCompleta && !window.planilhaCompleta(buffer)) throw new Error("O arquivo chegou incompleto (o OneDrive ainda pode estar baixando ou sincronizando). Espere terminar — ou clique com o botão direito › “Sempre manter neste dispositivo” — e recarregue a página.");
     const wb = XLSX.read(buffer, { type: "array", cellDates: true });
     if (iFolha == null) {
       iFolha = 0;

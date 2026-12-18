@@ -293,5 +293,20 @@
     return api;
   }
 
+  // Confere se um .xlsx (zip) chegou inteiro antes de abrir: arquivo cortado (OneDrive ainda baixando)
+  // pode travar a leitura da planilha. Procura o fim do zip (assinatura PK 05 06) no final do arquivo.
+  function planilhaCompleta(buffer) {
+    const b = new Uint8Array(buffer);
+    if (b.length < 4) return false;
+    const zip = b[0] === 0x50 && b[1] === 0x4b;
+    if (!zip) return true; // .xls antigo ou outro formato: a leitura decide
+    const ini = Math.max(0, b.length - 65557);
+    for (let i = b.length - 22; i >= ini; i--) {
+      if (b[i] === 0x50 && b[i + 1] === 0x4b && b[i + 2] === 0x05 && b[i + 3] === 0x06) return true;
+    }
+    return false;
+  }
+
   global.criaPastaConectada = criaPastaConectada;
+  global.planilhaCompleta = planilhaCompleta;
 })(window);

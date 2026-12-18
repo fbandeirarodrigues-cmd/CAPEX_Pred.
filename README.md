@@ -6,7 +6,7 @@ Painel HTML estático (GitHub Pages) para acompanhar o CAPEX do ano (RF, cadênc
 
 ## Como usar
 1. Abra o painel no Chrome ou no Edge (https do GitHub Pages ou `python -m http.server` local; não funciona abrindo o arquivo direto do disco).
-2. Clique em **📁 Conectar pasta** e escolha a pasta **Planejamento Leste - 2027** no OneDrive.
+2. Clique em **📁 Conectar pasta** e escolha a pasta **2027_CAPEX** no OneDrive, ou uma pasta acima dela. O acompanhamento (`capex2027_acompanhamento.json`) é gravado sempre na pasta da planilha de CAPEX, para que todos usem o mesmo arquivo, mesmo que a pasta de cima tenha outro nome em cada computador.
 3. Marque **Permitir em todas as visitas**: nas próximas vezes a pasta abre sozinha.
 4. O painel pega a planilha mais recente com “capex” e “2027” no nome. Se houver mais de uma, escolha na lista ao lado do botão.
 

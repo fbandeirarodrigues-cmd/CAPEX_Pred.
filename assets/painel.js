@@ -2,11 +2,12 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v15";
+  const VERSAO = "v16";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
-  const PASTA_ALVO = "Planejamento Leste - 2027"; // pasta onde o acompanhamento deve ser gravado
+  // O acompanhamento é gravado sempre na pasta da planilha de CAPEX (2027_CAPEX), qualquer que seja a pasta conectada
+  // (ela mesma ou uma acima). O nome da pasta de cima muda de um computador para outro; a da planilha, não.
 
   // ---------- Utilidades ----------
   const $ = (s, el) => (el || document).querySelector(s);
@@ -68,6 +69,7 @@
     if (!buffer || !buffer.byteLength) {
       throw new Error("O arquivo veio vazio. Se ele está no OneDrive, espere terminar de sincronizar (ou clique com o botão direito › “Sempre manter neste dispositivo”) e recarregue a página.");
     }
+    if (window.planilhaCompleta && !window.planilhaCompleta(buffer)) throw new Error("O arquivo chegou incompleto (o OneDrive ainda pode estar baixando ou sincronizando). Espere terminar — ou clique com o botão direito › “Sempre manter neste dispositivo” — e recarregue a página.");
     const wb = XLSX.read(buffer, { type: "array" });
     // Procura, em todas as abas, a linha de cabeçalho (até a 30ª) que tem a coluna RF do ano.
     let melhor = null;
@@ -208,16 +210,16 @@
     E.arquivos = planilhas;
     E.gravavel = r.gravavel;
     E.pastaNome = r.pasta;
-    // Acompanhamentos gravados antes numa subpasta (ex.: quando a pasta conectada era "2027_CAPEX").
-    E.jsonsSub = r.arquivos.filter((a) => a.nome.toLowerCase().endsWith("/" + ARQ_ACOMP));
+    E.todosArquivos = r.arquivos;
     $("#btnAlt").hidden = true;
-    mostraFaixaPasta(r);
+    mostraFaixaPasta(r, soCapex.length > 0);
     if (!planilhas.length) {
-      aviso("A pasta “" + r.pasta + "” não tem planilhas .xlsx. Confira se escolheu “Planejamento Leste - 2027”.", true);
+      aviso("A pasta “" + r.pasta + "” não tem planilhas .xlsx. Escolha a pasta 2027_CAPEX, ou uma pasta acima dela.", true);
       return;
     }
     const sel = $("#selArquivo");
     const padrao = escolheArquivoPadrao(planilhas);
+    defineLocalAcomp(padrao);
     sel.innerHTML = planilhas.map((a, i) => `<option value="${i}"${a === padrao ? " selected" : ""}>${esc(a.nome)}</option>`).join("");
     sel.hidden = planilhas.length < 2;
     await carregaDaPasta(padrao);
@@ -236,20 +238,25 @@
     }
   }
 
-  const pastaCerta = () => norm(E.pastaNome) === norm(PASTA_ALVO);
+  // Onde fica o acompanhamento: na pasta da planilha de CAPEX, dentro da pasta conectada.
+  function defineLocalAcomp(item) {
+    const partes = String(item.nome).split("/");
+    partes.pop();
+    E.dirAcomp = partes.join("/");
+    E.caminhoAcomp = (E.dirAcomp ? E.dirAcomp + "/" : "") + ARQ_ACOMP;
+    E.pastaAcomp = partes.length ? partes[partes.length - 1] : E.pastaNome;
+    // Outros arquivos de acompanhamento na pasta conectada (ex.: gravados antes na pasta de cima): entram no próximo salvamento.
+    E.jsonsOutros = (E.todosArquivos || []).filter((a) => a.nome.split("/").pop().toLowerCase() === ARQ_ACOMP && a.nome !== E.caminhoAcomp);
+  }
 
-  // Faixa fixa com o passo a passo quando a pasta conectada não é a "Planejamento Leste - 2027".
+  // Faixa fixa com o passo a passo quando a pasta conectada não tem a planilha de CAPEX.
   let pastaAnterior = null;
-  function mostraFaixaPasta(r) {
+  function mostraFaixaPasta(r, temPlanilha) {
     const faixa = $("#faixaPasta");
-    const errada = !!(pasta && pasta.handleAtual) && !pastaCerta();
+    const errada = !!(pasta && pasta.handleAtual) && !temPlanilha;
     faixa.hidden = !errada;
-    if (errada) {
-      faixa.querySelectorAll("[data-pasta-atual]").forEach((el) => { el.textContent = r.pasta; });
-      faixa.querySelector("[data-repetiu]").hidden = !(r.escolhida && pastaAnterior && norm(pastaAnterior) === norm(r.pasta));
-    } else if (r.escolhida && pastaAnterior && norm(pastaAnterior) !== norm(r.pasta)) {
-      aviso("Pasta “" + r.pasta + "” conectada. O acompanhamento agora é gravado nela.", false);
-    }
+    if (errada) faixa.querySelectorAll("[data-pasta-atual]").forEach((el) => { el.textContent = r.pasta; });
+    else if (r.escolhida && pastaAnterior && norm(pastaAnterior) !== norm(r.pasta)) aviso("Pasta “" + r.pasta + "” conectada.", false);
     pastaAnterior = r.pasta;
   }
 
@@ -265,8 +272,9 @@
     E.acomp = {};
     E.acompMigrar = {};
     if (pasta && pasta.handleAtual) {
-      try { E.acomp = (await pasta.lerJson(ARQ_ACOMP)) || {}; } catch (e) { aviso("Não foi possível ler " + ARQ_ACOMP + ": " + e.message, true); }
-      for (const item of E.jsonsSub || []) {
+      const caminho = E.caminhoAcomp || ARQ_ACOMP;
+      try { E.acomp = (await pasta.lerJson(caminho)) || {}; } catch (e) { aviso("Não foi possível ler " + caminho + ": " + e.message, true); }
+      for (const item of E.jsonsOutros || []) {
         try {
           const txt = new TextDecoder().decode(await pasta.lerConteudo(item));
           if (txt.trim()) juntaAcomp(E.acompMigrar, JSON.parse(txt));
@@ -275,7 +283,7 @@
       const novos = Object.keys(E.acompMigrar).filter((id) => !E.acomp[id] || (E.acompMigrar[id].atualizado || "") > (E.acomp[id].atualizado || ""));
       if (novos.length) {
         juntaAcomp(E.acomp, E.acompMigrar);
-        aviso(novos.length + " acompanhamento(s) encontrados em " + E.jsonsSub.map((a) => a.nome).join(", ") + ". Eles entram no arquivo da pasta “" + E.pastaNome + "” no próximo salvamento.", false);
+        aviso(novos.length + " acompanhamento(s) encontrados em " + E.jsonsOutros.map((a) => (a.nome.includes("/") ? a.nome : E.pastaNome + "/" + a.nome)).join(", ") + ". Eles entram no arquivo da pasta “" + E.pastaAcomp + "” no próximo salvamento.", false);
       } else E.acompMigrar = {};
     } else {
       try { E.acomp = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}"); } catch (e) { E.acomp = {}; }
@@ -286,11 +294,8 @@
 
   function atualizaStatusGravacao() {
     const el = $("#statusGravacao");
-    el.classList.toggle("alerta", !!(pasta && pasta.handleAtual) && !pastaCerta());
-    if (pasta && pasta.handleAtual) {
-      el.textContent = "Acompanhamento gravado em “" + (E.pastaNome || "") + "/" + ARQ_ACOMP + "”" +
-        (pastaCerta() ? "" : " · para gravar em “" + PASTA_ALVO + "”, conecte essa pasta");
-    }
+    el.classList.remove("alerta");
+    if (pasta && pasta.handleAtual) el.textContent = "Acompanhamento gravado em “" + (E.pastaAcomp || E.pastaNome || "") + "/" + ARQ_ACOMP + "”";
     else el.textContent = "Acompanhamento salvo só neste navegador (conecte a pasta para compartilhar)";
   }
 
@@ -732,9 +737,9 @@
     };
     try {
       if (pasta && pasta.handleAtual) {
-        E.acomp = await pasta.atualizarJson(ARQ_ACOMP, altera);
+        E.acomp = await pasta.atualizarJson(E.caminhoAcomp || ARQ_ACOMP, altera);
         E.acompMigrar = {};
-        aviso("Acompanhamento gravado em “" + E.pastaNome + "/" + ARQ_ACOMP + "”.");
+        aviso("Acompanhamento gravado em “" + (E.pastaAcomp || E.pastaNome) + "/" + ARQ_ACOMP + "”.");
       } else {
         const d = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}");
         altera(d);
@@ -861,7 +866,13 @@
     const r = await pasta.escolherClassico();
     if (r) { await aoConectar(r); aviso("Modo alternativo: a pasta foi lida, mas o acompanhamento fica só neste navegador.", false); }
   });
-  $("#selArquivo").addEventListener("change", (ev) => { const it = E.arquivos[+ev.target.value]; if (it) carregaDaPasta(it); });
+  $("#selArquivo").addEventListener("change", async (ev) => {
+    const it = E.arquivos[+ev.target.value];
+    if (!it) return;
+    defineLocalAcomp(it);
+    await carregaDaPasta(it);
+    await carregaAcompanhamento();
+  });
   $("#inpArquivo").addEventListener("change", async (ev) => {
     const f = ev.target.files && ev.target.files[0];
     if (!f) return;
