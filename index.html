@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel CAPEX 2027 · Leste e Interior</title>
-<link rel="stylesheet" href="assets/painel.css?v=14">
+<link rel="stylesheet" href="assets/painel.css?v=15">
 </head>
 <body>
 <aside class="menu" aria-label="Abas do painel">
@@ -27,7 +27,7 @@
       <button id="btnAlt" class="btn-topo" type="button" hidden title="Lê a pasta sem gravar (Firefox, celular)">Modo alternativo</button>
       <label class="btn-topo" title="Abrir a planilha direto, sem conectar pasta">📄 Abrir planilha<input id="inpArquivo" type="file" accept=".xlsx,.xls" hidden></label>
       <select id="selArquivo" class="sel-topo" hidden title="Planilha da pasta"></select>
-      <span class="versao">v14</span>
+      <span class="versao">v15</span>
     </div>
   </div>
   <div class="dica-pasta">Pasta esperada: <b>OneDrive › Planejamento Leste - 2027</b>. Na primeira vez, clique em “Conectar pasta”, escolha essa pasta e marque “Permitir em todas as visitas”.</div>
@@ -64,11 +64,11 @@
     <section class="filtros" aria-label="Filtros">
       <label>Superintendência<select data-filtro="sup"></select></label>
       <div class="lbl-multi">Bloco<div class="multi" data-filtro-multi="bloco"><button type="button" class="multi-btn">Todos</button><div class="multi-painel" hidden></div></div></div>
-      <label>Tipo Macro<select data-filtro="macro"></select></label>
-      <label>Tipo AEGEA<select data-filtro="aegea"></select></label>
+      <label><span id="rotMacro">Tipo Macro</span><select data-filtro="macro"></select></label>
+      <label><span id="rotDimA">Tipo AEGEA</span><select id="selDimA" data-filtro="aegea"></select></label>
       <div class="lbl-multi">Responsabilidade<div class="multi" data-filtro-multi="resp"><button type="button" class="multi-btn">Todas</button><div class="multi-painel" hidden></div></div></div>
-      <label>Ponto focal<select data-filtro="focal"></select></label>
-      <label>Prioritário<select data-filtro="priorFaixa"></select></label>
+      <label><span id="rotDimB">Ponto focal</span><select id="selDimB" data-filtro="focal"></select></label>
+      <label id="lblPrior">Prioritário<select data-filtro="priorFaixa"></select></label>
       <label class="busca">Buscar<input id="busca" type="search" placeholder="projeto, SAC, descrição…"></label>
       <button id="btnLimpar" class="btn-limpar" type="button">Limpar</button>
     </section>
@@ -77,12 +77,12 @@
 
     <section class="grade2">
       <article class="cartao">
-        <h3>Cadência do RF <span class="ano"></span> por superintendência</h3>
-        <p class="nota">1º trimestre, 2º trimestre (RF 1º sem. − RF tri) e 2º semestre (RF ano − RF 1º sem.).</p>
+        <h3 id="titCad">Cadência do RF <span class="ano"></span> por superintendência</h3>
+        <p class="nota" id="notaCad">1º trimestre, 2º trimestre (RF 1º sem. − RF tri) e 2º semestre (RF ano − RF 1º sem.).</p>
         <div id="grafCadencia"></div>
       </article>
       <article class="cartao">
-        <h3>RF <span class="ano"></span> por Tipo AEGEA</h3>
+        <h3>RF <span class="ano"></span> por <span id="titDimA">Tipo AEGEA</span></h3>
         <p class="nota">Barras empilhadas: Leste e Interior. Valor total à direita.</p>
         <div id="grafAegea"></div>
       </article>
@@ -95,7 +95,7 @@
         <div id="grafProntidao"></div>
       </article>
       <article class="cartao">
-        <h3>RF <span class="ano"></span> por ponto focal</h3>
+        <h3>RF <span class="ano"></span> por <span id="titDimB">ponto focal</span></h3>
         <p class="nota">Clique numa barra para filtrar.</p>
         <div id="grafFocal"></div>
       </article>
@@ -103,7 +103,7 @@
 
     <section class="cartao" id="secAtencao">
       <h3>Pontos de atenção</h3>
-      <p class="nota">Projetos com RF <span class="ano"></span> ≥ R$ 1 mi sem contratação (“Não” ou vazio) ou com mais de 80% do RF no 2º semestre.</p>
+      <p class="nota" id="notaAtencao">Projetos com RF <span class="ano"></span> ≥ R$ 1 mi sem contratação (“Não” ou vazio) ou com mais de 80% do RF no 2º semestre.</p>
       <div id="listaAtencao"></div>
     </section>
 
@@ -137,7 +137,7 @@
 
 <script src="assets/xlsx.full.min.js"></script>
 <script src="assets/pasta-conectada.js?v=1"></script>
-<script src="assets/abas.js?v=14"></script>
-<script src="assets/painel.js?v=14"></script>
+<script src="assets/abas.js?v=15"></script>
+<script src="assets/painel.js?v=15"></script>
 </body>
 </html>

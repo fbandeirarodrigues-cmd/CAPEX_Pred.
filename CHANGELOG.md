@@ -1,5 +1,17 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v15 — 18/12/2026
+- Projetos RF: o painel lê o **novo formato da planilha** (um ano por coluna, de 2027 a 2031), sem deixar de ler o formato antigo (RF 2027, RF Tri, RF 1 Sem.).
+  - Indicadores: RF 2027, Plano 2028, Plano 2029–2031, Total 2027–2031, Contratado ou em andamento e Sem contratação.
+  - O gráfico de cadência (trimestre/semestre) dá lugar ao **CAPEX por ano**, separado por superintendência.
+  - Sem Tipo AEGEA, o gráfico e o filtro usam **Tipo de projeto**; sem Ponto focal, usam **Cesta do projeto**. O filtro Prioritário some quando a planilha não tem a coluna. “Tipo Macro” aparece como “Grupo Macro”.
+  - Tabela: colunas 2028 a 2031 no lugar de RF tri / 1º sem / 2º sem. Opcionais no botão Colunas: Total 2027–2031, Unidade, Grupo Macro e PEP.
+  - Pop-up: valores de cada ano e o total; PEP e Cesta do projeto nos dados.
+  - Pontos de atenção: só a regra “RF ≥ R$ 1 mi sem contratação” (não há semestre no formato novo).
+  - Célula com 0 em Contratado, Projeto Engenharia, Desapropriação e Licenças conta como vazia.
+- O SAC pode repetir (ex.: IB1.612 em 11 linhas): cada linha abre o próprio pop-up, e o acompanhamento continua por SAC, valendo para todas as linhas dele. Acompanhamentos já gravados continuam valendo.
+- A escolha de colunas foi reiniciada uma vez (as colunas mudam conforme o formato da planilha).
+
 ## v14 — 18/12/2026
 - Corrigido o erro “A planilha não tem a coluna RF <ano>” com a planilha atualizada. A leitura ficou mais tolerante: aceita a coluna escrita como “RF 2027”, “RF2027”, “RF 2027 (R$)”, “RF Ano 2027” ou com quebra de linha; procura o cabeçalho até a 30ª linha e em todas as abas (linhas de título e aba de capa não atrapalham). “RF Tri” e “RF 1 Sem.” também aceitam variações.
 - Quando mesmo assim não achar, o aviso mostra o cabeçalho que encontrou em cada aba, para saber o que mudou. Arquivo vazio (OneDrive ainda baixando) tem aviso próprio.

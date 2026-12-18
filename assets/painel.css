@@ -312,3 +312,5 @@ body.menu-recolhido .menu-item { padding-left: 10px; }
 /* Botão "Colunas" da tabela de projetos RF */
 .multi-restaurar { display: block; width: 100%; margin-top: 6px; padding: 6px 8px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--blue); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .multi-restaurar:hover { text-decoration: underline; }
+
+.filtros [hidden] { display: none !important; }

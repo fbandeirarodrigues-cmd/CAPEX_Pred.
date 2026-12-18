@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v14";
+  const VERSAO = "v15";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -31,8 +31,9 @@
   // ---------- Colunas da planilha (casadas pelo nome, sem acento/caixa) ----------
   const COLS = {
     bloco: ["bloco"], empresa: ["empresa"], supGer: ["superintendencia gerencial"], supCons: ["superintendencia consolidada"],
-    sup: ["superintendencia"], unidade: ["unidade"], projeto: ["projeto"], sac: ["projeto sac"], desc: ["descricao"],
-    tipoProj: ["tipo de projeto"], macro: ["tipo macro"], aegea: ["tipo aegea"], resp: ["responsabilidade pep"],
+    sup: ["superintendencia"], unidade: ["unidade", "unidade (cidade/distrito)"], projeto: ["projeto"], sac: ["projeto sac", "id sac"], desc: ["descricao"],
+    tipoProj: ["tipo de projeto"], macro: ["tipo macro", "grupo macro"], aegea: ["tipo aegea"], resp: ["responsabilidade pep"],
+    cesta: ["cesta projeto", "cesta do projeto", "cesta"], pep: ["pep", "elemento pep"],
     grupo: ["grupo classificacao"], focal: ["ponto focal gerencial", "ponto focal"], categoria: ["categoria de projeto"],
     prior: ["prioritario?", "prioritario"], rfTri: ["rf tri", "rf 1 tri", "rf 1º tri"], rfSem: ["rf 1 sem.", "rf 1 sem", "rf 1º sem."],
     contratado: ["contratado"], projEng: ["projeto engenharia"], desap: ["desapropriacao"], lic: ["licencas"], obs: ["observacoes"],
@@ -47,6 +48,7 @@
   function pontuaAno(c) {
     if (!c || ehParcial(c)) return 0;
     if (/^rf\s*[-_:]?\s*20\d\d$/.test(c)) return 3;
+    if (/^20\d\d$/.test(c)) return 2; // formato com um ano por coluna (2027, 2028…)
     if (/^rf\b.*\b20\d\d\b/.test(c) || /^rf20\d\d/.test(c)) return 2;
     if (/^rf\s*(ano|anual|total)$/.test(c)) return 1;
     return 0;
@@ -97,13 +99,26 @@
       idx[k] = cab.findIndex((c) => nomes.includes(c));
       if (idx[k] < 0 && RE_COL[k]) idx[k] = cab.findIndex((c) => RE_COL[k].test(c));
     }
-    const iAno = achaColAno(cab);
+    let iAno = achaColAno(cab);
     if (iAno < 0) throw new Error("A planilha não tem a coluna “RF <ano>” (ex.: RF 2027).");
+    // Colunas de ano: "RF 2027" ou um ano por coluna (2027, 2028, … 2031).
+    const colsAno = [];
+    cab.forEach((c, i) => {
+      const y = (c.match(/^(rf\s*[-_:]?\s*)?(20\d\d)$/) || [])[2];
+      if (y && !colsAno.some((x) => x.y === y)) colsAno.push({ i, y });
+    });
     const anoCab = (cab[iAno].match(/20\d\d/) || [])[0];
     const anoArq = (String(nomeArquivo || "").match(/20\d\d/) || [])[0];
-    const ano = anoCab || anoArq || String(new Date().getFullYear() + 1);
-    const faltando = ["sup", "desc", "rfTri", "rfSem"].filter((k) => idx[k] < 0);
-    const NOME_FALTA = { sup: "Superintendência", desc: "Descrição", rfTri: "RF Tri", rfSem: "RF 1 Sem." };
+    if (anoCab && !colsAno.some((x) => x.y === anoCab)) colsAno.push({ i: iAno, y: anoCab });
+    colsAno.sort((a, b) => a.y - b.y);
+    if (colsAno.length > 1) iAno = colsAno[0].i; // o RF do ano é o primeiro ano do plano
+    const ano = (colsAno.length ? colsAno[0].y : "") || anoArq || String(new Date().getFullYear() + 1);
+    const anos = colsAno.length ? colsAno.map((x) => x.y) : [ano];
+    const cadencia = idx.rfTri >= 0 && idx.rfSem >= 0;
+    const nomeCol = {};
+    for (const k of Object.keys(idx)) if (idx[k] >= 0) nomeCol[k] = String(m[iCab][idx[k]]).replace(/\s+/g, " ").trim();
+    const faltando = ["sup", "desc"].filter((k) => idx[k] < 0);
+    const NOME_FALTA = { sup: "Superintendência", desc: "Descrição" };
     if (faltando.length) throw new Error("Colunas não encontradas na planilha: " + faltando.map((k) => NOME_FALTA[k]).join(", ") + ". Cabeçalho lido: " + (m[iCab] || []).filter((c) => c != null && c !== "").join(" | "));
 
     const v = (l, k) => (idx[k] >= 0 ? l[idx[k]] : null);
@@ -111,6 +126,7 @@
     const txt = (x) => (x == null ? "" : String(x).trim());
 
     const linhas = [];
+    const vistosId = {};
     for (let i = iCab + 1; i < m.length; i++) {
       const l = m[i];
       if (!l || l.every((c) => c == null || c === "")) continue;
@@ -118,13 +134,19 @@
       const r = {};
       for (const k of Object.keys(COLS)) r[k] = txt(v(l, k));
       r.rfAno = n(l[iAno]); r.rfTri = n(v(l, "rfTri")); r.rfSem = n(v(l, "rfSem"));
+      r.total = 0;
+      for (const { i: ia, y } of colsAno) { r["a" + y] = n(l[ia]); r.total += r["a" + y]; }
+      if (!colsAno.length) { r["a" + ano] = r.rfAno; r.total = r.rfAno; }
       r.supOriginal = r.sup;
       r.sup = r.sup ? titulo(r.sup) : "(sem superintendência)";
       r.focalOriginal = r.focal;
       r.prior = r.prior || "";
       r.priorFaixa = /^grp/i.test(r.prior) ? "Prioritário (GRP)" : "Não prioritário";
-      for (const [k] of PRONTIDAO) r[k] = r[k] || "";
-      r.id = r.sac || r.projeto + "|" + r.unidade + "|" + i;
+      for (const [k] of PRONTIDAO) r[k] = r[k] === "0" ? "" : r[k] || ""; // célula com 0 = sem informação
+      // chave: identifica o projeto no acompanhamento (o SAC). id: identifica a linha (o SAC pode repetir).
+      r.chave = r.sac || r.projeto + "|" + r.unidade + "|" + i;
+      vistosId[r.chave] = (vistosId[r.chave] || 0) + 1;
+      r.id = vistosId[r.chave] > 1 ? r.chave + "#" + vistosId[r.chave] : r.chave;
       r.q2 = r.rfSem - r.rfTri;
       r.h2 = r.rfAno - r.rfSem;
       linhas.push(r);
@@ -138,14 +160,16 @@
     }
     for (const r of linhas) {
       const g = grafias[norm(r.focal)];
-      r.focal = Object.keys(g).sort((a, b) => g[b] - g[a])[0] || "(sem ponto focal)";
+      r.focal = Object.keys(g).sort((a, b) => g[b] - g[a])[0] || (idx.focal >= 0 ? "(sem ponto focal)" : "");
     }
-    return { ano, linhas };
+    const temCol = new Set(Object.keys(idx).filter((k) => idx[k] >= 0));
+    return { ano, anos, cadencia, temCol, nomeCol, linhas };
   }
 
   // ---------- Estado ----------
   const E = {
-    ano: "2027", linhas: [], filtros: {}, busca: "", ordem: { col: "rfAno", dir: -1 },
+    ano: "2027", anos: ["2027"], cadencia: true, temCol: new Set(), nomeCol: {}, dimA: "aegea", dimB: "focal",
+    linhas: [], filtros: {}, busca: "", ordem: { col: "rfAno", dir: -1 },
     aberto: null, acomp: {}, origem: null, arquivos: [], gravavel: false,
   };
 
@@ -271,8 +295,36 @@
   }
 
   // ---------- Carregar base ----------
+  const TXT0 = { titCad: $("#titCad").innerHTML, notaCad: $("#notaCad").innerHTML, notaAtencao: $("#notaAtencao").innerHTML };
+  const faixaAnos = () => E.anos[0] + (E.anos.length > 1 ? "–" + E.anos[E.anos.length - 1] : "");
+  const NOME_DIM = { aegea: "Tipo AEGEA", tipoProj: "Tipo de projeto", focal: "Ponto focal", cesta: "Cesta do projeto", macro: "Grupo Macro" };
+  function ajustaFormato() {
+    const t = E.temCol;
+    E.dimA = t.has("aegea") ? "aegea" : "tipoProj";
+    E.dimB = t.has("focal") ? "focal" : t.has("cesta") ? "cesta" : "macro";
+    $("#rotDimA").textContent = NOME_DIM[E.dimA]; $("#selDimA").dataset.filtro = E.dimA;
+    $("#rotDimB").textContent = NOME_DIM[E.dimB]; $("#selDimB").dataset.filtro = E.dimB;
+    $("#titDimA").textContent = NOME_DIM[E.dimA].toLowerCase().replace("aegea", "AEGEA");
+    $("#titDimB").textContent = NOME_DIM[E.dimB].toLowerCase();
+    $("#rotMacro").textContent = E.nomeCol.macro || "Tipo Macro";
+    $("#lblPrior").hidden = !t.has("prior");
+    if (E.cadencia) {
+      $("#titCad").innerHTML = TXT0.titCad; $("#notaCad").innerHTML = TXT0.notaCad; $("#notaAtencao").innerHTML = TXT0.notaAtencao;
+    } else {
+      $("#titCad").textContent = "CAPEX por ano · " + faixaAnos();
+      $("#notaCad").textContent = "Valor de cada ano na planilha, separado por superintendência.";
+      $("#notaAtencao").textContent = "Projetos com RF " + E.ano + " ≥ R$ 1 mi sem contratação (“Não” ou vazio).";
+    }
+    $$(".ano").forEach((el) => (el.textContent = E.ano));
+    if (!colTab().cols.some((c) => c[0] === E.ordem.col)) E.ordem = { col: "rfAno", dir: -1 };
+  }
+
   function aplicaBase(base, origem) {
     E.ano = base.ano;
+    E.anos = base.anos || [base.ano];
+    E.cadencia = base.cadencia !== false;
+    E.temCol = base.temCol || new Set();
+    E.nomeCol = base.nomeCol || {};
     E.linhas = base.linhas;
     E.origem = origem;
     E.filtros = {};
@@ -282,7 +334,7 @@
     $("#conteudo").hidden = false;
     const anoTit = $("#anoTitulo");
     if (anoTit) anoTit.textContent = E.ano;
-    $$(".ano").forEach((el) => (el.textContent = E.ano));
+    ajustaFormato();
     if (!window.AbasPainel || window.AbasPainel.ativa() === "capex") document.title = "Painel CAPEX " + E.ano + " · Leste e Interior";
     const quando = origem.modificado ? " · atualizada em " + origem.modificado.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
     const onde = origem.tipo === "pasta" ? "Pasta “" + origem.pasta + "” › " : origem.tipo === "embutido" ? "Cópia embutida › " : "Arquivo › ";
@@ -292,7 +344,7 @@
   }
 
   // ---------- Filtros ----------
-  const ROT_FILTRO = { sup: "Todas", bloco: "Todos", macro: "Todos", aegea: "Todos", resp: "Todas", focal: "Todos", priorFaixa: "Todos" };
+  const ROT_FILTRO = { sup: "Todas", bloco: "Todos", macro: "Todos", aegea: "Todos", tipoProj: "Todos", resp: "Todas", focal: "Todos", cesta: "Todas", priorFaixa: "Todos" };
   function valoresDe(k) {
     return [...new Set(E.linhas.map((r) => r[k] || "(vazio)"))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
   }
@@ -325,7 +377,7 @@
         if (Array.isArray(v)) { if (v.length && !v.includes(r[k] || "(vazio)")) return false; }
         else if (v && (r[k] || "(vazio)") !== v) return false;
       }
-      if (b && !norm([r.projeto, r.sac, r.desc, r.unidade, r.focal, r.obs, r.tipoProj].join(" ")).includes(b)) return false;
+      if (b && !norm([r.projeto, r.sac, r.desc, r.unidade, r.focal, r.obs, r.tipoProj, r.pep, r.cesta, r.macro].join(" ")).includes(b)) return false;
       return true;
     });
   }
@@ -356,7 +408,7 @@
   function render() {
     const L = filtradas();
     renderKpis(L);
-    renderCadencia(L);
+    if (E.cadencia) renderCadencia(L); else renderAnos(L);
     renderAegea(L);
     renderProntidao(L);
     renderFocal(L);
@@ -365,25 +417,35 @@
   }
 
   function renderKpis(L) {
-    const ano = soma(L, (r) => r.rfAno), tri = soma(L, (r) => r.rfTri), sem = soma(L, (r) => r.rfSem);
-    const prior = soma(L.filter((r) => r.priorFaixa.startsWith("Prioritário")), (r) => r.rfAno);
+    const ano = soma(L, (r) => r.rfAno);
     const semContr = L.filter((r) => ["nao", ""].includes(norm(r.contratado)) && r.rfAno > 0);
     const vSemContr = soma(semContr, (r) => r.rfAno);
     const nProj = new Set(L.map((r) => r.projeto)).size;
-    const k = [
-      ["RF " + E.ano, fmtMi(ano), L.length + " linhas · " + nProj + " projetos", ""],
-      ["RF 1º trimestre", fmtMi(tri), pct(tri, ano) + " do RF " + E.ano, ""],
-      ["RF 1º semestre", fmtMi(sem), pct(sem, ano) + " do RF " + E.ano, ""],
-      ["RF 2º semestre", fmtMi(ano - sem), pct(ano - sem, ano) + " do RF " + E.ano, ""],
-      ["Em projetos prioritários (GRP)", fmtMi(prior), pct(prior, ano) + " do RF " + E.ano, ""],
-      ["Sem contratação (“Não” ou vazio)", fmtMi(vSemContr), semContr.length + " linhas · " + pct(vSemContr, ano) + " do RF", vSemContr > 0 ? "alerta" : ""],
-    ];
-    $("#kpis").innerHTML = k.map(([r, v, s, c]) =>
-      `<div class="kpi ${c}"><div class="kpi-rotulo">${esc(r)}</div><div class="kpi-valor">${esc(v)}</div><div class="kpi-sub">${esc(s)}</div></div>`
+    const k = [["RF " + E.ano, ano, L.length + " linhas · " + nProj + " projetos", ""]];
+    if (E.cadencia) {
+      const tri = soma(L, (r) => r.rfTri), sem = soma(L, (r) => r.rfSem);
+      const prior = soma(L.filter((r) => r.priorFaixa.startsWith("Prioritário")), (r) => r.rfAno);
+      k.push(["RF 1º trimestre", tri, pct(tri, ano) + " do RF " + E.ano, ""],
+        ["RF 1º semestre", sem, pct(sem, ano) + " do RF " + E.ano, ""],
+        ["RF 2º semestre", ano - sem, pct(ano - sem, ano) + " do RF " + E.ano, ""],
+        ["Em projetos prioritários (GRP)", prior, pct(prior, ano) + " do RF " + E.ano, ""]);
+    } else {
+      const [, y2, ...resto] = E.anos;
+      const v2 = y2 ? soma(L, (r) => r["a" + y2]) : 0;
+      if (y2) k.push(["Plano " + y2, v2, (ano ? (v2 >= ano ? "+" : "") + fmtPct.format(v2 / ano - 1) : "—") + " em relação a " + E.ano, ""]);
+      if (resto.length) {
+        const vr = soma(L, (r) => resto.reduce((t, y) => t + r["a" + y], 0));
+        k.push(["Plano " + resto[0] + (resto.length > 1 ? "–" + resto[resto.length - 1] : ""), vr, "média de " + fmtMi(vr / resto.length) + " por ano", ""]);
+      }
+      const tot = soma(L, (r) => r.total);
+      k.push(["Total " + faixaAnos(), tot, pct(ano, tot) + " em " + E.ano, ""]);
+      const contr = soma(L.filter((r) => ["sim", "em andamento", "parcial"].includes(norm(r.contratado))), (r) => r.rfAno);
+      k.push(["Contratado ou em andamento", contr, pct(contr, ano) + " do RF " + E.ano, ""]);
+    }
+    k.push(["Sem contratação (“Não” ou vazio)", vSemContr, semContr.length + " linhas · " + pct(vSemContr, ano) + " do RF", vSemContr > 0 ? "alerta" : ""]);
+    $("#kpis").innerHTML = k.map(([r, v, s2, c]) =>
+      `<div class="kpi ${c}"><div class="kpi-rotulo">${esc(r)}</div><div class="kpi-valor" title="${esc(fmtBRL.format(v))}">${esc(fmtMi(v))}</div><div class="kpi-sub">${esc(s2)}</div></div>`
     ).join("");
-    // valor exato no title
-    const exatos = [ano, tri, sem, ano - sem, prior, vSemContr];
-    $$(".kpi-valor", $("#kpis")).forEach((el, i) => (el.title = fmtBRL.format(exatos[i])));
   }
 
   function linhaBarra({ rotulo, segs, total, max, clique, tipRot }) {
@@ -423,6 +485,19 @@
     $("#grafCadencia").innerHTML = html;
   }
 
+  const ordemSups = () => [...new Set(E.linhas.map((r) => r.sup))].sort((a, b) => (a === "Leste" ? -1 : b === "Leste" ? 1 : a.localeCompare(b)));
+  const corSup = (s) => (s === "Leste" ? "var(--serie-leste)" : s === "Interior" ? "var(--serie-interior)" : "var(--azul-claro)");
+  function renderAnos(L) {
+    const sups = ordemSups();
+    const max = Math.max(...E.anos.map((y) => soma(L, (r) => r["a" + y])), 1);
+    let html = `<div class="legenda">${sups.map((s) => `<span><i style="background:${corSup(s)}"></i>${esc(s)}</span>`).join("")}</div><div class="barras">`;
+    html += E.anos.map((y) => linhaBarra({
+      rotulo: String(y), total: soma(L, (r) => r["a" + y]), max, tipRot: "Ano " + y,
+      segs: sups.map((s) => ({ nome: s, v: soma(L.filter((r) => r.sup === s), (r) => r["a" + y]), cor: corSup(s) })),
+    })).join("");
+    $("#grafCadencia").innerHTML = html + "</div>";
+  }
+
   function agrupa(L, f) {
     const g = {};
     for (const r of L) (g[f(r)] = g[f(r)] || []).push(r);
@@ -430,14 +505,14 @@
   }
 
   function renderAegea(L) {
-    const g = agrupa(L, (r) => r.aegea || "(vazio)");
+    const g = agrupa(L, (r) => r[E.dimA] || "(vazio)");
     const lista = Object.entries(g).map(([k, rs]) => ({ k, rs, t: soma(rs, (r) => r.rfAno) })).sort((a, b) => b.t - a.t);
     const max = Math.max(...lista.map((x) => x.t), 1);
     const sups = [...new Set(E.linhas.map((r) => r.sup))].sort((a, b) => (a === "Leste" ? -1 : b === "Leste" ? 1 : a.localeCompare(b)));
     const cor = (s) => (s === "Leste" ? "var(--serie-leste)" : s === "Interior" ? "var(--serie-interior)" : "var(--azul-claro)");
     let html = `<div class="legenda">${sups.map((s) => `<span><i style="background:${cor(s)}"></i>${esc(s)}</span>`).join("")}</div><div class="barras">`;
     html += lista.map((x) => linhaBarra({
-      rotulo: x.k, total: x.t, max, clique: "aegea|" + x.k,
+      rotulo: x.k, total: x.t, max, clique: E.dimA + "|" + x.k,
       segs: sups.map((s) => ({ nome: s, v: soma(x.rs.filter((r) => r.sup === s), (r) => r.rfAno), cor: cor(s) })),
     })).join("");
     $("#grafAegea").innerHTML = html + "</div>";
@@ -478,14 +553,14 @@
   }
 
   function renderFocal(L) {
-    const g = agrupa(L, (r) => r.focal);
+    const g = agrupa(L, (r) => r[E.dimB] || "(vazio)");
     const lista = Object.entries(g).map(([k, rs]) => ({ k, rs, t: soma(rs, (r) => r.rfAno) })).sort((a, b) => b.t - a.t);
     const max = Math.max(...lista.map((x) => x.t), 1);
     const sups = [...new Set(E.linhas.map((r) => r.sup))].sort((a, b) => (a === "Leste" ? -1 : b === "Leste" ? 1 : a.localeCompare(b)));
     const cor = (s) => (s === "Leste" ? "var(--serie-leste)" : s === "Interior" ? "var(--serie-interior)" : "var(--azul-claro)");
     let html = `<div class="legenda">${sups.map((s) => `<span><i style="background:${cor(s)}"></i>${esc(s)}</span>`).join("")}</div><div class="barras">`;
     html += lista.map((x) => linhaBarra({
-      rotulo: x.k, total: x.t, max, clique: "focal|" + x.k,
+      rotulo: x.k, total: x.t, max, clique: E.dimB + "|" + x.k,
       segs: sups.map((s) => ({ nome: s, v: soma(x.rs.filter((r) => r.sup === s), (r) => r.rfAno), cor: cor(s) })),
     })).join("");
     $("#grafFocal").innerHTML = html + "</div>";
@@ -494,7 +569,7 @@
   function motivosAtencao(r) {
     const m = [];
     if (r.rfAno >= LIMITE_ATENCAO && ["nao", ""].includes(norm(r.contratado))) m.push(r.contratado ? "Contratado: Não" : "Contratado: vazio");
-    if (r.rfAno >= LIMITE_ATENCAO && r.h2 / r.rfAno > 0.8) m.push(fmtPct.format(r.h2 / r.rfAno) + " no 2º sem.");
+    if (E.cadencia && r.rfAno >= LIMITE_ATENCAO && r.h2 / r.rfAno > 0.8) m.push(fmtPct.format(r.h2 / r.rfAno) + " no 2º sem.");
     return m;
   }
   function renderAtencao(L) {
@@ -510,30 +585,39 @@
 
   // ---------- Tabela ----------
   // [chave de ordenação, título, tipo, largura]. Tipo: t texto, n número, s situação.
-  const COL_TAB = [
-    ["sup", "Sup. / Bloco", "t", "66px"], ["sac", "Projeto", "t", ""], ["aegea", "Tipo AEGEA", "t", "96px"],
-    ["resp", "Resp. PEP", "t", "76px"], ["focal", "Ponto focal", "t", "88px"], ["prior", "Prior.", "t", "54px"],
-    ["rfAno", "RF ANO", "n", "80px"], ["rfTri", "RF tri", "n", "74px"], ["rfSem", "RF 1º sem", "n", "78px"], ["h2", "RF 2º sem", "n", "78px"],
-    ["contratado", "Contratado", "s", "90px"], ["projEng", "Proj. eng.", "s", "64px"], ["desap", "Desapr.", "s", "62px"], ["lic", "Licenças", "s", "62px"],
-    // Opcionais (desmarcadas no início; ligam pelo botão "Colunas")
-    ["unidade", "Unidade", "t", "110px"], ["tipoProj", "Tipo de projeto", "t", "110px"], ["macro", "Tipo Macro", "t", "90px"],
-  ];
-  const COL_OPCIONAIS = ["unidade", "tipoProj", "macro"];
-  // Nome completo de cada coluna na lista "Colunas"
+  // As colunas seguem o formato da planilha (RF com trimestre/semestre, ou um ano por coluna).
   const NOME_COL = { sup: "Superintendência / Bloco", sac: "Projeto (SAC e descrição)", resp: "Responsabilidade PEP", prior: "Prioritário", rfTri: "RF tri", rfSem: "RF 1º sem", h2: "RF 2º sem", projEng: "Projeto de engenharia", desap: "Desapropriação" };
-  const CHAVE_COLS = ESCOPO + "__colunas_rf";
-  const colsPadrao = () => COL_TAB.map((c) => c[0]).filter((k) => !COL_OPCIONAIS.includes(k));
-  let colsVisiveis;
-  try { colsVisiveis = JSON.parse(localStorage.getItem(CHAVE_COLS) || "null"); } catch (e) { colsVisiveis = null; }
-  if (!Array.isArray(colsVisiveis)) colsVisiveis = colsPadrao();
-  const colsAtivas = () => COL_TAB.filter((c) => c[0] === "sac" || colsVisiveis.includes(c[0]));
+  function colTab() {
+    const t = E.temCol;
+    const cols = [["sup", "Sup. / Bloco", "t", "66px"], ["sac", "Projeto", "t", ""], [E.dimA, NOME_DIM[E.dimA], "t", "96px"],
+      ["resp", "Resp. PEP", "t", "76px"], [E.dimB, NOME_DIM[E.dimB] === "Cesta do projeto" ? "Cesta" : NOME_DIM[E.dimB], "t", "88px"]];
+    if (t.has("prior")) cols.push(["prior", "Prior.", "t", "54px"]);
+    cols.push(["rfAno", "RF ANO", "n", "80px"]);
+    if (E.cadencia) cols.push(["rfTri", "RF tri", "n", "74px"], ["rfSem", "RF 1º sem", "n", "78px"], ["h2", "RF 2º sem", "n", "78px"]);
+    else for (const y of E.anos.slice(1)) cols.push(["a" + y, String(y), "n", "74px"]);
+    cols.push(["contratado", "Contratado", "s", "90px"], ["projEng", "Proj. eng.", "s", "64px"], ["desap", "Desapr.", "s", "62px"], ["lic", "Licenças", "s", "62px"]);
+    // Opcionais (desmarcadas no início; ligam pelo botão "Colunas")
+    const op = [];
+    if (E.anos.length > 1) op.push(["total", "Total " + faixaAnos(), "n", "86px"]);
+    const OPC = { unidade: ["Unidade", "110px"], tipoProj: ["Tipo de projeto", "110px"], macro: [E.nomeCol.macro || "Tipo Macro", "90px"], cesta: ["Cesta do projeto", "110px"], pep: ["PEP", "96px"] };
+    for (const [k, [n, w]] of Object.entries(OPC)) if (t.has(k) && !cols.some((c) => c[0] === k)) op.push([k, n, "t", w]);
+    return { cols: cols.concat(op), opcionais: op.map((c) => c[0]) };
+  }
+  const CHAVE_COLS = ESCOPO + "__colunas_rf_v2";
+  let prefCols;
+  try { prefCols = JSON.parse(localStorage.getItem(CHAVE_COLS) || "null"); } catch (e) { prefCols = null; }
+  if (!prefCols || !Array.isArray(prefCols.ocultas) || !Array.isArray(prefCols.extras)) prefCols = { ocultas: [], extras: [] };
+  const colVisivel = (k, opcionais) => k === "sac" || (opcionais.includes(k) ? prefCols.extras.includes(k) : !prefCols.ocultas.includes(k));
+  const colsAtivas = () => { const { cols, opcionais } = colTab(); return cols.filter((c) => colVisivel(c[0], opcionais)); };
+  const tipoCol = (k) => (colTab().cols.find((c) => c[0] === k) || [])[2];
 
   function montaColunasRF() {
     const painel = $("#colunasRF .multi-painel");
-    painel.innerHTML = COL_TAB.map(([k, n]) => {
+    const { cols, opcionais } = colTab();
+    painel.innerHTML = cols.map(([k, n]) => {
       const nome = k === "rfAno" ? "RF " + (E.ano || "ANO") : NOME_COL[k] || n;
       const fixa = k === "sac";
-      return `<label class="multi-op"${fixa ? ' title="Sempre visível"' : ""}><input type="checkbox" data-col-rf value="${k}"${fixa || colsVisiveis.includes(k) ? " checked" : ""}${fixa ? " disabled" : ""}> ${esc(nome)}</label>`;
+      return `<label class="multi-op"${fixa ? ' title="Sempre visível"' : ""}><input type="checkbox" data-col-rf value="${k}"${colVisivel(k, opcionais) ? " checked" : ""}${fixa ? " disabled" : ""}> ${esc(nome)}</label>`;
     }).join("") + `<button type="button" class="multi-restaurar" data-col-rf-padrao>Voltar ao padrão</button>`;
   }
 
@@ -549,7 +633,7 @@
     if (!E.linhas.length) return;
     const L = filtradas();
     const { col, dir } = E.ordem;
-    const tipo = (COL_TAB.find((c) => c[0] === col) || [])[2];
+    const tipo = tipoCol(col);
     const chave = (r) => (col === "sup" ? r.sup + "|" + r.bloco : r[col]);
     L.sort((a, b) => (tipo === "n" ? (a[col] - b[col]) : String(chave(a)).localeCompare(String(chave(b)), "pt-BR", { numeric: true })) * dir);
     const COLS = colsAtivas();
@@ -566,7 +650,7 @@
     }).join("") + "</tr>";
     if ($("#colunasRF .multi-painel").hidden) montaColunasRF();
     $("#tabela tbody").innerHTML = L.map((r) => {
-      const temAcomp = E.acomp[r.id] && E.acomp[r.id].texto;
+      const temAcomp = E.acomp[r.chave] && E.acomp[r.chave].texto;
       const cels = COLS.map(([k, , t]) => {
         if (k === "sup") return `<td>${seloSup(r)}<div class="sub">${esc(blocoCurto(r.bloco))}</div></td>`;
         if (k === "sac") return `<td class="proj"><b>${esc(r.sac)}</b>${temAcomp ? ' <span class="marca-acomp" title="Tem acompanhamento">✎</span>' : ""}<div>${esc(r.desc)}</div></td>`;
@@ -589,8 +673,11 @@
   function abrirModal(id) {
     const r = E.linhas.find((x) => x.id === id);
     if (!r) return;
-    E.aberto = id;
-    const a = E.acomp[id] || {};
+    const ch = r.chave;
+    E.aberto = ch;
+    const a = E.acomp[ch] || {};
+    const irmas = E.linhas.filter((x) => x.chave === ch).length;
+    const t = E.temCol;
     const meta = a.atualizado ? "Última atualização: " + new Date(a.atualizado).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
     const campo = (rot, v) => `<div class="m-campo"><span>${esc(rot)}</span><b>${esc(v || "—")}</b></div>`;
     const valor = (rot, v, sub) => `<div class="m-valor"><span>${esc(rot)}</span><b class="num">${fmtBRL.format(v)}</b>${sub ? `<em>${esc(sub)}</em>` : ""}</div>`;
@@ -602,22 +689,24 @@
       </div>
       <div class="m-valores">
         ${valor("RF " + E.ano, r.rfAno)}
-        ${valor("RF 1º trimestre", r.rfTri, pct(r.rfTri, r.rfAno) + " do ano")}
-        ${valor("RF 1º semestre", r.rfSem, pct(r.rfSem, r.rfAno) + " do ano")}
-        ${valor("RF 2º semestre", r.h2, pct(r.h2, r.rfAno) + " do ano")}
+        ${E.cadencia ? valor("RF 1º trimestre", r.rfTri, pct(r.rfTri, r.rfAno) + " do ano") +
+          valor("RF 1º semestre", r.rfSem, pct(r.rfSem, r.rfAno) + " do ano") +
+          valor("RF 2º semestre", r.h2, pct(r.h2, r.rfAno) + " do ano")
+        : E.anos.slice(1).map((y) => valor(String(y), r["a" + y])).join("") + (E.anos.length > 1 ? valor("Total " + faixaAnos(), r.total) : "")}
       </div>
       <div class="m-prontidao">${PRONTIDAO.map(([k, n]) => `<div><span>${esc(n)}</span>${selo(r[k])}</div>`).join("")}</div>
       <div class="m-campos">
-        ${campo("Bloco", r.bloco)}${campo("Unidade", r.unidade)}${campo("Projeto", r.projeto)}${campo("Ponto focal", r.focal)}
-        ${campo("Tipo de projeto", r.tipoProj)}${campo("Tipo macro", r.macro)}${campo("Tipo AEGEA", r.aegea)}${campo("Responsabilidade PEP", r.resp)}
-        ${campo("Grupo classificação", r.grupo)}${campo("Categoria", r.categoria)}
+        ${[["bloco", "Bloco"], ["unidade", "Unidade"], ["projeto", "Projeto"], ["pep", "PEP"], ["focal", "Ponto focal"], ["tipoProj", "Tipo de projeto"],
+          ["macro", E.nomeCol.macro || "Tipo macro"], ["aegea", "Tipo AEGEA"], ["cesta", "Cesta do projeto"], ["resp", "Responsabilidade PEP"],
+          ["grupo", "Grupo classificação"], ["categoria", "Categoria"]].filter(([k]) => t.has(k)).map(([k, n]) => campo(n, r[k])).join("")}
       </div>
       <h4>Acompanhamento</h4>
-      <textarea data-acomp="${esc(id)}" placeholder="Registre o andamento deste projeto…">${esc(a.texto || "")}</textarea>
+      ${irmas > 1 ? `<p class="nota">Vale para as ${irmas} linhas do SAC ${esc(r.sac)}.</p>` : ""}
+      <textarea data-acomp="${esc(ch)}" placeholder="Registre o andamento deste projeto…">${esc(a.texto || "")}</textarea>
       <div class="m-rodape">
         <span class="meta-acomp">${esc(meta)}</span>
         <span><button class="btn-limpar" type="button" data-fechar>Fechar</button>
-        <button class="btn-sec" type="button" data-salvar="${esc(id)}">Salvar acompanhamento</button></span>
+        <button class="btn-sec" type="button" data-salvar="${esc(ch)}">Salvar acompanhamento</button></span>
       </div>`;
     $("#modal").hidden = false;
     document.body.classList.add("modal-aberto");
@@ -635,7 +724,7 @@
     if (!ta) return;
     const texto = ta.value.trim();
     const agora = new Date().toISOString();
-    const r = E.linhas.find((x) => x.id === id) || {};
+    const r = E.linhas.find((x) => x.chave === id) || {};
     const altera = (d) => {
       juntaAcomp(d, E.acompMigrar); // traz o que estava na subpasta
       d[id] = { texto, atualizado: agora, descricao: r.desc || "" };
@@ -665,13 +754,18 @@
 
   function exportaCsv() {
     const L = filtradas();
-    const cols = [["sup", "Superintendência"], ["bloco", "Bloco"], ["unidade", "Unidade"], ["projeto", "Projeto"], ["sac", "Projeto SAC"],
-      ["desc", "Descrição"], ["tipoProj", "Tipo de Projeto"], ["macro", "Tipo Macro"], ["aegea", "Tipo AEGEA"], ["resp", "Responsabilidade PEP"],
-      ["focal", "Ponto Focal"], ["prior", "Prioritário"], ["rfAno", "RF " + E.ano], ["rfTri", "RF Tri"], ["rfSem", "RF 1 Sem."], ["h2", "RF 2º Sem."],
-      ["contratado", "Contratado"], ["projEng", "Projeto Engenharia"], ["desap", "Desapropriação"], ["lic", "Licenças"], ["obs", "Observações"]];
+    const t = E.temCol;
+    const base = [["sup", "Superintendência"], ["bloco", "Bloco"], ["unidade", "Unidade"], ["projeto", "Projeto"], ["sac", "Projeto SAC"], ["pep", "PEP"],
+      ["desc", "Descrição"], ["tipoProj", "Tipo de Projeto"], ["macro", E.nomeCol.macro || "Tipo Macro"], ["aegea", "Tipo AEGEA"], ["cesta", "Cesta Projeto"],
+      ["resp", "Responsabilidade PEP"], ["focal", "Ponto Focal"], ["prior", "Prioritário"]].filter(([k]) => k === "sup" || t.has(k));
+    const valores = E.cadencia
+      ? [["rfAno", "RF " + E.ano], ["rfTri", "RF Tri"], ["rfSem", "RF 1 Sem."], ["h2", "RF 2º Sem."]]
+      : E.anos.map((y) => ["a" + y, String(y)]).concat(E.anos.length > 1 ? [["total", "Total " + faixaAnos()]] : []);
+    const cols = base.concat(valores, [["contratado", "Contratado"], ["projEng", "Projeto Engenharia"], ["desap", "Desapropriação"], ["lic", "Licenças"]],
+      t.has("obs") ? [["obs", "Observações"]] : []);
     const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
     const linhas = [cols.map((c) => q(c[1])).join(";"), "Acompanhamento"].join(";");
-    const corpo = L.map((r) => cols.map(([k]) => (typeof r[k] === "number" ? r[k].toFixed(2).replace(".", ",") : q(r[k]))).concat(q((E.acomp[r.id] || {}).texto || "")).join(";"));
+    const corpo = L.map((r) => cols.map(([k]) => (typeof r[k] === "number" ? r[k].toFixed(2).replace(".", ",") : q(r[k]))).concat(q((E.acomp[r.chave] || {}).texto || "")).join(";"));
     const blob = new Blob(["﻿" + [linhas].concat(corpo).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -713,14 +807,18 @@
   });
   $("#colunasRF").addEventListener("change", (ev) => {
     if (!ev.target.matches("[data-col-rf]")) return;
-    colsVisiveis = $$("#colunasRF input[data-col-rf]:checked").map((i) => i.value);
-    try { localStorage.setItem(CHAVE_COLS, JSON.stringify(colsVisiveis)); } catch (e) { /* ok */ }
+    const { opcionais } = colTab();
+    const k = ev.target.value, on = ev.target.checked;
+    const tira = (lista) => lista.filter((x) => x !== k);
+    if (opcionais.includes(k)) prefCols.extras = on ? tira(prefCols.extras).concat(k) : tira(prefCols.extras);
+    else prefCols.ocultas = on ? tira(prefCols.ocultas) : tira(prefCols.ocultas).concat(k);
+    try { localStorage.setItem(CHAVE_COLS, JSON.stringify(prefCols)); } catch (e) { /* ok */ }
     renderTabela();
   });
   $("#colunasRF").addEventListener("click", (ev) => {
     if (!ev.target.closest("[data-col-rf-padrao]")) return;
-    colsVisiveis = colsPadrao();
-    try { localStorage.setItem(CHAVE_COLS, JSON.stringify(colsVisiveis)); } catch (e) { /* ok */ }
+    prefCols = { ocultas: [], extras: [] };
+    try { localStorage.setItem(CHAVE_COLS, JSON.stringify(prefCols)); } catch (e) { /* ok */ }
     montaColunasRF(); renderTabela();
   });
   $("#busca").addEventListener("input", (ev) => { E.busca = ev.target.value; render(); });
@@ -740,7 +838,7 @@
     const th = ev.target.closest("#tabela th[data-ordem]");
     if (th) {
       const k = th.dataset.ordem;
-      E.ordem = { col: k, dir: E.ordem.col === k ? -E.ordem.dir : (COL_TAB.find((x) => x[0] === k)[2] === "n" ? -1 : 1) };
+      E.ordem = { col: k, dir: E.ordem.col === k ? -E.ordem.dir : (tipoCol(k) === "n" ? -1 : 1) };
       renderTabela(); return;
     }
     const tr = ev.target.closest("tr.linha");
