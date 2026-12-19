@@ -1,5 +1,8 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v18 — 19/12/2026
+- Projetos RF: filtro **Grupo Macro** (Tipo Macro no formato antigo) com seleção múltipla, igual a Bloco e Responsabilidade.
+
 ## v17 — 19/12/2026
 - Projetos RF: a coluna “Projeto” da tabela passa a mostrar a **Descrição Sup.** (coluna M da planilha), com o SAC em cima. Linhas do mesmo SAC agora se distinguem (ex.: LB1.612 → TAC ETA MARAMBAIA, TAC ETA TNAGUÁ, TAC APOLO). Ordenar pela coluna usa a Descrição Sup.
 - O mesmo texto aparece nos Pontos de atenção e no título do pop-up; a Descrição original fica logo abaixo do título quando é diferente.
