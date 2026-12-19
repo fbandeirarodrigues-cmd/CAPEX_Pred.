@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v18";
+  const VERSAO = "v19";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -308,8 +308,10 @@
     const t = E.temCol;
     E.dimA = t.has("aegea") ? "aegea" : "tipoProj";
     E.dimB = t.has("focal") ? "focal" : t.has("cesta") ? "cesta" : "macro";
-    $("#rotDimA").textContent = NOME_DIM[E.dimA]; $("#selDimA").dataset.filtro = E.dimA;
-    $("#rotDimB").textContent = NOME_DIM[E.dimB]; $("#selDimB").dataset.filtro = E.dimB;
+    $("#rotDimA").textContent = NOME_DIM[E.dimA]; $("#selDimA").dataset.filtroMulti = E.dimA;
+    $("#rotDimB").textContent = NOME_DIM[E.dimB];
+    // Sem Ponto focal nem Cesta, o 2º gráfico usa o Grupo Macro, que já tem filtro próprio.
+    $("#selDimB").dataset.filtroMulti = E.dimB === "macro" ? "_dimB" : E.dimB; $("#lblDimB").hidden = E.dimB === "macro";
     $("#titDimA").textContent = NOME_DIM[E.dimA].toLowerCase().replace("aegea", "AEGEA");
     $("#titDimB").textContent = NOME_DIM[E.dimB].toLowerCase();
     $("#rotMacro").textContent = E.nomeCol.macro || "Tipo Macro";

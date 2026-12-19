@@ -1,5 +1,9 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v19 — 19/12/2026
+- Projetos RF: filtros **Superintendência**, **Tipo de projeto** (Tipo AEGEA no formato antigo) e **Cesta do projeto** (Ponto focal no formato antigo) com seleção múltipla. Agora todos os filtros da aba aceitam mais de uma opção, menos Prioritário (formato antigo).
+- Clicar numa barra dos gráficos continua filtrando (marca só aquela opção; clicar de novo desmarca).
+
 ## v18 — 19/12/2026
 - Projetos RF: filtro **Grupo Macro** (Tipo Macro no formato antigo) com seleção múltipla, igual a Bloco e Responsabilidade.
 
