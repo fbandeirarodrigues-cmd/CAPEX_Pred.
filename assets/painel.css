@@ -314,3 +314,5 @@ body.menu-recolhido .menu-item { padding-left: 10px; }
 .multi-restaurar:hover { text-decoration: underline; }
 
 .filtros [hidden] { display: none !important; }
+
+.m-subtitulo { font-size: 13px; color: var(--muted); margin-top: 2px; }

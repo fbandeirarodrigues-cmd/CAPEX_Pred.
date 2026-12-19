@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v16";
+  const VERSAO = "v17";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -32,7 +32,7 @@
   // ---------- Colunas da planilha (casadas pelo nome, sem acento/caixa) ----------
   const COLS = {
     bloco: ["bloco"], empresa: ["empresa"], supGer: ["superintendencia gerencial"], supCons: ["superintendencia consolidada"],
-    sup: ["superintendencia"], unidade: ["unidade", "unidade (cidade/distrito)"], projeto: ["projeto"], sac: ["projeto sac", "id sac"], desc: ["descricao"],
+    sup: ["superintendencia"], unidade: ["unidade", "unidade (cidade/distrito)"], projeto: ["projeto"], sac: ["projeto sac", "id sac"], desc: ["descricao"], descSup: ["descricao sup", "descricao sup."],
     tipoProj: ["tipo de projeto"], macro: ["tipo macro", "grupo macro"], aegea: ["tipo aegea"], resp: ["responsabilidade pep"],
     cesta: ["cesta projeto", "cesta do projeto", "cesta"], pep: ["pep", "elemento pep"],
     grupo: ["grupo classificacao"], focal: ["ponto focal gerencial", "ponto focal"], categoria: ["categoria de projeto"],
@@ -301,6 +301,7 @@
 
   // ---------- Carregar base ----------
   const TXT0 = { titCad: $("#titCad").innerHTML, notaCad: $("#notaCad").innerHTML, notaAtencao: $("#notaAtencao").innerHTML };
+  const descLinha = (r) => r.descSup || r.desc;
   const faixaAnos = () => E.anos[0] + (E.anos.length > 1 ? "–" + E.anos[E.anos.length - 1] : "");
   const NOME_DIM = { aegea: "Tipo AEGEA", tipoProj: "Tipo de projeto", focal: "Ponto focal", cesta: "Cesta do projeto", macro: "Grupo Macro" };
   function ajustaFormato() {
@@ -382,7 +383,7 @@
         if (Array.isArray(v)) { if (v.length && !v.includes(r[k] || "(vazio)")) return false; }
         else if (v && (r[k] || "(vazio)") !== v) return false;
       }
-      if (b && !norm([r.projeto, r.sac, r.desc, r.unidade, r.focal, r.obs, r.tipoProj, r.pep, r.cesta, r.macro].join(" ")).includes(b)) return false;
+      if (b && !norm([r.projeto, r.sac, r.desc, r.descSup, r.unidade, r.focal, r.obs, r.tipoProj, r.pep, r.cesta, r.macro].join(" ")).includes(b)) return false;
       return true;
     });
   }
@@ -583,7 +584,7 @@
     $("#listaAtencao").innerHTML = `<div class="lista-atencao">` + itens.map(({ r, m }) =>
       `<div class="item-atencao" data-abrir="${esc(r.id)}">
         <div><span class="selo ${r.sup === "Leste" ? "leste" : "interior"}">${esc(r.sup)}</span> <b>${esc(r.sac)}</b> · <span class="num">${fmtMi(r.rfAno)}</span></div>
-        <div>${esc(r.desc)}</div>
+        <div>${esc(descLinha(r))}</div>
         <div class="motivos">${m.map((x) => `<span class="selo parcial">${esc(x)}</span>`).join("")}</div>
       </div>`).join("") + `</div>`;
   }
@@ -594,7 +595,7 @@
   const NOME_COL = { sup: "Superintendência / Bloco", sac: "Projeto (SAC e descrição)", resp: "Responsabilidade PEP", prior: "Prioritário", rfTri: "RF tri", rfSem: "RF 1º sem", h2: "RF 2º sem", projEng: "Projeto de engenharia", desap: "Desapropriação" };
   function colTab() {
     const t = E.temCol;
-    const cols = [["sup", "Sup. / Bloco", "t", "66px"], ["sac", "Projeto", "t", ""], [E.dimA, NOME_DIM[E.dimA], "t", "96px"],
+    const cols = [["sup", "Sup. / Bloco", "t", "66px"], ["sac", t.has("descSup") ? "Descrição Sup." : "Projeto", "t", ""], [E.dimA, NOME_DIM[E.dimA], "t", "96px"],
       ["resp", "Resp. PEP", "t", "76px"], [E.dimB, NOME_DIM[E.dimB] === "Cesta do projeto" ? "Cesta" : NOME_DIM[E.dimB], "t", "88px"]];
     if (t.has("prior")) cols.push(["prior", "Prior.", "t", "54px"]);
     cols.push(["rfAno", "RF ANO", "n", "80px"]);
@@ -620,7 +621,7 @@
     const painel = $("#colunasRF .multi-painel");
     const { cols, opcionais } = colTab();
     painel.innerHTML = cols.map(([k, n]) => {
-      const nome = k === "rfAno" ? "RF " + (E.ano || "ANO") : NOME_COL[k] || n;
+      const nome = k === "rfAno" ? "RF " + (E.ano || "ANO") : k === "sac" && E.temCol.has("descSup") ? "Descrição Sup. (e SAC)" : NOME_COL[k] || n;
       const fixa = k === "sac";
       return `<label class="multi-op"${fixa ? ' title="Sempre visível"' : ""}><input type="checkbox" data-col-rf value="${k}"${colVisivel(k, opcionais) ? " checked" : ""}${fixa ? " disabled" : ""}> ${esc(nome)}</label>`;
     }).join("") + `<button type="button" class="multi-restaurar" data-col-rf-padrao>Voltar ao padrão</button>`;
@@ -639,7 +640,7 @@
     const L = filtradas();
     const { col, dir } = E.ordem;
     const tipo = tipoCol(col);
-    const chave = (r) => (col === "sup" ? r.sup + "|" + r.bloco : r[col]);
+    const chave = (r) => (col === "sup" ? r.sup + "|" + r.bloco : col === "sac" && E.temCol.has("descSup") ? descLinha(r) + "|" + r.sac : r[col]);
     L.sort((a, b) => (tipo === "n" ? (a[col] - b[col]) : String(chave(a)).localeCompare(String(chave(b)), "pt-BR", { numeric: true })) * dir);
     const COLS = colsAtivas();
     $("#qtdTabela").textContent = L.length + " linha(s)";
@@ -658,7 +659,7 @@
       const temAcomp = E.acomp[r.chave] && E.acomp[r.chave].texto;
       const cels = COLS.map(([k, , t]) => {
         if (k === "sup") return `<td>${seloSup(r)}<div class="sub">${esc(blocoCurto(r.bloco))}</div></td>`;
-        if (k === "sac") return `<td class="proj"><b>${esc(r.sac)}</b>${temAcomp ? ' <span class="marca-acomp" title="Tem acompanhamento">✎</span>' : ""}<div>${esc(r.desc)}</div></td>`;
+        if (k === "sac") return `<td class="proj"><b>${esc(r.sac)}</b>${temAcomp ? ' <span class="marca-acomp" title="Tem acompanhamento">✎</span>' : ""}<div>${esc(descLinha(r))}</div></td>`;
         if (k === "focal") return `<td title="${esc(r.focal)}">${esc(nomeCurto(r.focal))}</td>`;
         if (k === "prior") return `<td>${/^grp/i.test(r.prior) ? `<span class="selo prior">${esc(r.prior)}</span>` : esc(r.prior)}</td>`;
         if (t === "n") return `<td class="num${r[k] < -0.5 ? " neg" : ""}" title="${esc(fmtBRL.format(r[k]))}">${fmtNum.format(r[k])}</td>`;
@@ -689,7 +690,7 @@
     $("#modalCaixa").innerHTML = `
       <div class="m-topo">
         <div>${seloSup(r)} <span class="m-sac">${esc(r.sac)}</span> ${/^grp/i.test(r.prior) ? `<span class="selo prior">${esc(r.prior)}</span>` : ""}
-          <h2 id="modalTitulo">${esc(r.desc)}</h2></div>
+          <h2 id="modalTitulo">${esc(descLinha(r))}</h2>${r.descSup && r.desc && norm(r.descSup) !== norm(r.desc) ? `<div class="m-subtitulo">${esc(r.desc)}</div>` : ""}</div>
         <button type="button" class="m-fechar" data-fechar aria-label="Fechar">✕</button>
       </div>
       <div class="m-valores">
@@ -732,7 +733,7 @@
     const r = E.linhas.find((x) => x.chave === id) || {};
     const altera = (d) => {
       juntaAcomp(d, E.acompMigrar); // traz o que estava na subpasta
-      d[id] = { texto, atualizado: agora, descricao: r.desc || "" };
+      d[id] = { texto, atualizado: agora, descricao: r.desc || "", descricaoSup: r.descSup || undefined };
       if (!texto) delete d[id];
     };
     try {
@@ -761,7 +762,7 @@
     const L = filtradas();
     const t = E.temCol;
     const base = [["sup", "Superintendência"], ["bloco", "Bloco"], ["unidade", "Unidade"], ["projeto", "Projeto"], ["sac", "Projeto SAC"], ["pep", "PEP"],
-      ["desc", "Descrição"], ["tipoProj", "Tipo de Projeto"], ["macro", E.nomeCol.macro || "Tipo Macro"], ["aegea", "Tipo AEGEA"], ["cesta", "Cesta Projeto"],
+      ["desc", "Descrição"], ["descSup", "Descrição Sup"], ["tipoProj", "Tipo de Projeto"], ["macro", E.nomeCol.macro || "Tipo Macro"], ["aegea", "Tipo AEGEA"], ["cesta", "Cesta Projeto"],
       ["resp", "Responsabilidade PEP"], ["focal", "Ponto Focal"], ["prior", "Prioritário"]].filter(([k]) => k === "sup" || t.has(k));
     const valores = E.cadencia
       ? [["rfAno", "RF " + E.ano], ["rfTri", "RF Tri"], ["rfSem", "RF 1 Sem."], ["h2", "RF 2º Sem."]]

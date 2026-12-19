@@ -1,5 +1,11 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v17 — 19/12/2026
+- Projetos RF: a coluna “Projeto” da tabela passa a mostrar a **Descrição Sup.** (coluna M da planilha), com o SAC em cima. Linhas do mesmo SAC agora se distinguem (ex.: LB1.612 → TAC ETA MARAMBAIA, TAC ETA TNAGUÁ, TAC APOLO). Ordenar pela coluna usa a Descrição Sup.
+- O mesmo texto aparece nos Pontos de atenção e no título do pop-up; a Descrição original fica logo abaixo do título quando é diferente.
+- A busca encontra também a Descrição Sup.; o CSV ganhou a coluna “Descrição Sup”.
+- Planilha no formato antigo (sem a coluna) continua mostrando a Descrição.
+
 ## v16 — 18/12/2026
 - O acompanhamento (`capex2027_acompanhamento.json`) passa a ser gravado **sempre na pasta da planilha de CAPEX (2027_CAPEX)**, qualquer que seja a pasta conectada: a própria 2027_CAPEX ou uma pasta acima dela. Assim todos usam o mesmo arquivo, mesmo quando a pasta de cima tem outro nome em cada computador.
 - Acompanhamentos gravados antes em outra pasta (ex.: na “Planejamento Leste - 2027”) são lidos e entram no arquivo da 2027_CAPEX no próximo salvamento; o arquivo antigo não é apagado.
