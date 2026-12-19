@@ -1,6 +1,6 @@
 # CAPEX_Pred — Painel CAPEX · Leste e Interior
 
-Painel HTML estático (GitHub Pages) para acompanhar o CAPEX do ano (RF, cadência e prontidão dos projetos) da Sup. Leste e da Sup. Interior.
+Painel HTML estático (GitHub Pages) para acompanhar o CAPEX (RF do ano, plano dos anos seguintes e prontidão dos projetos) da Sup. Leste e da Sup. Interior.
 
 **Nenhum dado fica neste repositório (ele é público).** A planilha é lida no navegador, direto da pasta do OneDrive.
 
@@ -30,6 +30,8 @@ Sem Chrome/Edge: use **Modo alternativo** (lê a pasta, não grava) ou **📄 Ab
 - `assets/xlsx.full.min.js` — SheetJS 0.18.5 (Apache-2.0), leitura de .xlsx.
 
 ## Colunas esperadas
-Bloco, Superintendência, Unidade, Projeto, Projeto SAC, Descrição, Tipo de Projeto, Tipo Macro, Tipo AEGEA, Responsabilidade PEP, Ponto Focal Gerencial, Prioritário?, RF <ano>, RF Tri, RF 1 Sem., Contratado, Projeto Engenharia, Desapropriação, Licenças, Observações. A ordem não importa.
+O painel aceita os dois formatos da planilha de projetos (a ordem das colunas não importa):
+- **Formato atual (um ano por coluna):** Bloco, Superintendência, Unidade (Cidade/Distrito), Projeto, Grupo Macro, ID SAC, PEP, Descrição, Descrição Sup, Tipo de Projeto, Responsabilidade PEP, Cesta Projeto, 2027, 2028, 2029, 2030, 2031, Contratado, Projeto Engenharia, Desapropriação, Licenças. A tabela mostra a **Descrição Sup** (coluna M) com o SAC.
+- **Formato antigo:** Bloco, Superintendência, Unidade, Projeto, Projeto SAC, Descrição, Tipo de Projeto, Tipo Macro, Tipo AEGEA, Responsabilidade PEP, Ponto Focal Gerencial, Prioritário?, RF <ano>, RF Tri, RF 1 Sem., Contratado, Projeto Engenharia, Desapropriação, Licenças, Observações.
 
 Histórico de versões: `CHANGELOG.md`.
