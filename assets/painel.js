@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v19";
+  const VERSAO = "v20";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -42,6 +42,15 @@
   const PRONTIDAO = [
     ["contratado", "Contratado"], ["projEng", "Projeto de engenharia"], ["desap", "Desapropriação"], ["lic", "Licenças"],
   ];
+  // Opções das listas do pop-up (a situação pode ser alterada no painel, sem mexer na planilha).
+  const OPCOES_SITUACAO = {
+    contratado: ["Em andamento", "Não", "Sim", "N/A"],
+    projEng: ["Sim", "Não", "N/A"],
+    desap: ["Sim", "Não", "N/A"],
+    lic: ["Sim", "Não", "N/A"],
+  };
+  // As alterações ficam no mesmo arquivo do acompanhamento, uma entrada por linha da planilha.
+  const PREFIXO_SIT = "situacao::";
 
   // Coluna do RF do ano: aceita "RF 2027", "RF2027", "RF_2027", "RF - 2027", "RF 2027 (R$)", "RF Ano 2027"...
   // Não confunde com "RF Tri" / "RF 1º Sem.".
@@ -149,6 +158,7 @@
       r.chave = r.sac || r.projeto + "|" + r.unidade + "|" + i;
       vistosId[r.chave] = (vistosId[r.chave] || 0) + 1;
       r.id = vistosId[r.chave] > 1 ? r.chave + "#" + vistosId[r.chave] : r.chave;
+      r.chaveLinha = r.descSup ? r.chave + " | " + r.descSup : r.id;
       r.q2 = r.rfSem - r.rfTri;
       r.h2 = r.rfAno - r.rfSem;
       linhas.push(r);
@@ -268,6 +278,20 @@
     return base;
   }
 
+  // Aplica sobre as linhas da planilha as situações alteradas no painel.
+  function aplicaSituacao() {
+    for (const r of E.linhas) {
+      if (!r.planilha) { r.planilha = {}; for (const [k] of PRONTIDAO) r.planilha[k] = r[k]; }
+      const alt = (E.acomp && E.acomp[PREFIXO_SIT + r.chaveLinha]) || {};
+      r.alterado = {};
+      for (const [k] of PRONTIDAO) {
+        const temAlt = Object.prototype.hasOwnProperty.call(alt, k);
+        r[k] = temAlt ? alt[k] : r.planilha[k];
+        if (temAlt) r.alterado[k] = true;
+      }
+    }
+  }
+
   async function carregaAcompanhamento() {
     E.acomp = {};
     E.acompMigrar = {};
@@ -289,7 +313,8 @@
       try { E.acomp = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}"); } catch (e) { E.acomp = {}; }
     }
     atualizaStatusGravacao();
-    renderTabela();
+    aplicaSituacao();
+    if (E.linhas.length) render();
   }
 
   function atualizaStatusGravacao() {
@@ -347,6 +372,7 @@
     const quando = origem.modificado ? " · atualizada em " + origem.modificado.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
     const onde = origem.tipo === "pasta" ? "Pasta “" + origem.pasta + "” › " : origem.tipo === "embutido" ? "Cópia embutida › " : "Arquivo › ";
     $("#fonte").textContent = onde + origem.nome + quando + " · " + E.linhas.length + " linhas";
+    aplicaSituacao();
     montaFiltros();
     render();
   }
@@ -665,7 +691,7 @@
         if (k === "focal") return `<td title="${esc(r.focal)}">${esc(nomeCurto(r.focal))}</td>`;
         if (k === "prior") return `<td>${/^grp/i.test(r.prior) ? `<span class="selo prior">${esc(r.prior)}</span>` : esc(r.prior)}</td>`;
         if (t === "n") return `<td class="num${r[k] < -0.5 ? " neg" : ""}" title="${esc(fmtBRL.format(r[k]))}">${fmtNum.format(r[k])}</td>`;
-        if (t === "s") return `<td>${selo(r[k])}</td>`;
+        if (t === "s") return `<td>${selo(r[k])}${r.alterado && r.alterado[k] ? `<span class="marca-alt" title="Alterado no painel. Na planilha: ${esc(r.planilha[k] || "vazio")}">●</span>` : ""}</td>`;
         return `<td>${esc(r[k])}</td>`;
       }).join("");
       return `<tr class="linha" data-id="${esc(r.id)}" title="Clique para ver o detalhe e o acompanhamento">${cels}</tr>`;
@@ -678,7 +704,7 @@
   }
 
   // ---------- Pop-up do projeto ----------
-  function abrirModal(id) {
+  function abrirModal(id, manterFoco) {
     const r = E.linhas.find((x) => x.id === id);
     if (!r) return;
     const ch = r.chave;
@@ -702,7 +728,7 @@
           valor("RF 2º semestre", r.h2, pct(r.h2, r.rfAno) + " do ano")
         : E.anos.slice(1).map((y) => valor(String(y), r["a" + y])).join("") + (E.anos.length > 1 ? valor("Total " + faixaAnos(), r.total) : "")}
       </div>
-      <div class="m-prontidao">${PRONTIDAO.map(([k, n]) => `<div><span>${esc(n)}</span>${selo(r[k])}</div>`).join("")}</div>
+      <div class="m-prontidao">${PRONTIDAO.map(([k, n]) => campoSituacao(r, k, n)).join("")}</div>
       <div class="m-campos">
         ${[["bloco", "Bloco"], ["unidade", "Unidade"], ["projeto", "Projeto"], ["pep", "PEP"], ["focal", "Ponto focal"], ["tipoProj", "Tipo de projeto"],
           ["macro", E.nomeCol.macro || "Tipo macro"], ["aegea", "Tipo AEGEA"], ["cesta", "Cesta do projeto"], ["resp", "Responsabilidade PEP"],
@@ -718,8 +744,50 @@
       </div>`;
     $("#modal").hidden = false;
     document.body.classList.add("modal-aberto");
-    $("#modalCaixa textarea").focus();
+    if (!manterFoco) $("#modalCaixa textarea").focus();
   }
+  function campoSituacao(r, k, nome) {
+    const atual = r[k] || "";
+    const base = OPCOES_SITUACAO[k] || [];
+    // Mantém na lista o valor que veio da planilha, mesmo que não esteja entre as opções (ex.: Parcial, vazio).
+    const extras = [r.planilha ? r.planilha[k] || "" : "", atual].filter((v, i, a) => a.indexOf(v) === i && !base.includes(v));
+    const ops = base.concat(extras);
+    const alterado = r.alterado && r.alterado[k];
+    return `<div class="m-sit">
+      <span>${esc(nome)}</span>
+      <select class="sel-situacao ${classeStatus(atual)}" data-situacao="${k}" data-linha="${esc(r.id)}">
+        ${ops.map((v) => `<option value="${esc(v)}"${v === atual ? " selected" : ""}>${esc(v || "(vazio)")}</option>`).join("")}
+      </select>
+      ${alterado ? `<em>Planilha: ${esc(r.planilha[k] || "vazio")} · <button type="button" class="link-volta" data-volta-sit="${k}" data-linha="${esc(r.id)}">voltar ao da planilha</button></em>` : ""}
+    </div>`;
+  }
+
+  async function salvarSituacao(id, campo, valor) {
+    const r = E.linhas.find((x) => x.id === id);
+    if (!r) return;
+    const chave = PREFIXO_SIT + r.chaveLinha;
+    const agora = new Date().toISOString();
+    const daPlanilha = valor === (r.planilha[campo] || "");
+    const altera = (d) => {
+      juntaAcomp(d, E.acompMigrar);
+      const e = Object.assign({}, d[chave] || {});
+      if (daPlanilha) delete e[campo]; else e[campo] = valor;
+      delete e.atualizado; delete e.sac; delete e.descricao;
+      if (!Object.keys(e).length) { delete d[chave]; return; }
+      d[chave] = Object.assign(e, { atualizado: agora, sac: r.sac, descricao: r.descSup || r.desc });
+    };
+    const ok = await gravaAcomp(altera, (daPlanilha ? NOME_SIT[campo] + " voltou ao valor da planilha" : NOME_SIT[campo] + " alterado para “" + (valor || "vazio") + "”") + ".");
+    if (!ok) return;
+    aplicaSituacao();
+    render();
+    if (!$("#modal").hidden) {
+      const ta = $("#modalCaixa textarea"), rascunho = ta ? ta.value : null; // não perde o texto ainda não salvo
+      abrirModal(id, true);
+      if (rascunho != null) $("#modalCaixa textarea").value = rascunho;
+    }
+  }
+  const NOME_SIT = Object.fromEntries(PRONTIDAO);
+
   function fecharModal() {
     $("#modal").hidden = true;
     document.body.classList.remove("modal-aberto");
@@ -738,25 +806,33 @@
       d[id] = { texto, atualizado: agora, descricao: r.desc || "", descricaoSup: r.descSup || undefined };
       if (!texto) delete d[id];
     };
+    if (!(await gravaAcomp(altera))) return;
+    aplicaSituacao();
+    renderTabela();
+    if (E.aberto === id) {
+      const m = $("#modalCaixa .meta-acomp");
+      if (m) m.textContent = "Salvo · " + new Date(agora).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    }
+  }
+
+  // Grava no arquivo de acompanhamento da pasta (ou no navegador, sem pasta). Devolve true se gravou.
+  async function gravaAcomp(altera, texto) {
     try {
       if (pasta && pasta.handleAtual) {
         E.acomp = await pasta.atualizarJson(E.caminhoAcomp || ARQ_ACOMP, altera);
         E.acompMigrar = {};
-        aviso("Acompanhamento gravado em “" + (E.pastaAcomp || E.pastaNome) + "/" + ARQ_ACOMP + "”.");
+        aviso((texto ? texto + " " : "Acompanhamento gravado. ") + "Arquivo: “" + (E.pastaAcomp || E.pastaNome) + "/" + ARQ_ACOMP + "”.");
       } else {
         const d = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}");
         altera(d);
         localStorage.setItem(ESCOPO + "__acompanhamento", JSON.stringify(d));
         E.acomp = d;
-        aviso("Acompanhamento salvo só neste navegador. Conecte a pasta para compartilhar.", false);
+        aviso((texto ? texto + " " : "Acompanhamento salvo. ") + "Ficou só neste navegador; conecte a pasta para compartilhar.", false);
       }
-      renderTabela();
-      if (E.aberto === id) {
-        const m = $("#modalCaixa .meta-acomp");
-        if (m) m.textContent = "Salvo · " + new Date(agora).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-      }
+      return true;
     } catch (e) {
       aviso("Não foi possível gravar: " + (e.message || e), true);
+      return false;
     }
   }
 
@@ -801,6 +877,8 @@
 
   // ---------- Eventos ----------
   document.addEventListener("change", (ev) => {
+    const ks = ev.target.dataset && ev.target.dataset.situacao;
+    if (ks) { salvarSituacao(ev.target.dataset.linha, ks, ev.target.value); return; }
     const k = ev.target.dataset && ev.target.dataset.filtro;
     if (k) { E.filtros[k] = ev.target.value; ev.target.classList.toggle("ativo", !!ev.target.value); render(); return; }
     const km = ev.target.dataset && ev.target.dataset.multi;
@@ -841,6 +919,8 @@
       abrirModal(ab.dataset.abrir);
       return;
     }
+    const vs = ev.target.closest("[data-volta-sit]");
+    if (vs) { const r = E.linhas.find((x) => x.id === vs.dataset.linha); if (r) salvarSituacao(r.id, vs.dataset.voltaSit, r.planilha[vs.dataset.voltaSit] || ""); return; }
     const sv = ev.target.closest("[data-salvar]");
     if (sv) { salvarAcomp(sv.dataset.salvar); return; }
     const th = ev.target.closest("#tabela th[data-ordem]");

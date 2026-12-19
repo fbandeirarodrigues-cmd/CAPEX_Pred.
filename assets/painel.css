@@ -316,3 +316,16 @@ body.menu-recolhido .menu-item { padding-left: 10px; }
 .filtros [hidden] { display: none !important; }
 
 .m-subtitulo { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+/* Situação editável no pop-up */
+.m-sit { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--azul-claro); }
+.sel-situacao { align-self: flex-start; font: inherit; font-size: 13px; padding: 4px 26px 4px 10px; border-radius: 999px; border: 1px solid transparent; cursor: pointer; }
+.sel-situacao.sim { background: var(--ok-fundo); color: var(--ok-texto); }
+.sel-situacao.andamento, .sel-situacao.parcial { background: var(--atencao-fundo); color: var(--atencao-texto); }
+.sel-situacao.nao { background: var(--neg-fundo); color: var(--neg-texto); }
+.sel-situacao.na { background: #eef2f6; color: var(--muted); }
+.sel-situacao.vazio { background: #fff; color: #64748b; border: 1px dashed #94a3b8; }
+.sel-situacao option { background: #fff; color: var(--ink); }
+.m-sit em { font-style: normal; color: var(--muted); }
+.link-volta { border: 0; background: none; padding: 0; color: var(--blue); font: inherit; cursor: pointer; text-decoration: underline; }
+.marca-alt { margin-left: 4px; color: var(--blue); font-size: 9px; vertical-align: 2px; cursor: help; }

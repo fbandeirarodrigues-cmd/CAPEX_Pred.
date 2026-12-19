@@ -1,5 +1,12 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v20 — 19/12/2026
+- Pop-up do projeto: **Contratado, Projeto de engenharia, Desapropriação e Licenças viram listas editáveis**.
+  - Contratado: Em andamento, Não, Sim, N/A. Projeto de engenharia, Desapropriação e Licenças: Sim, Não, N/A. Se a planilha tiver outro valor (ex.: Parcial, vazio), ele continua na lista.
+  - A alteração é gravada na hora no mesmo arquivo do acompanhamento (`2027_CAPEX/capex2027_acompanhamento.json`), **por linha** (SAC + Descrição Sup.), sem mexer na planilha. Sem pasta conectada, fica só no navegador.
+  - Indicadores, gráficos, pontos de atenção, tabela e CSV passam a usar o valor alterado. Na tabela, a célula alterada ganha um “●” (passe o mouse para ver o valor da planilha); no pop-up aparece “Planilha: …” com o botão “voltar ao da planilha”.
+  - Trocar uma situação não apaga o texto do acompanhamento que ainda não foi salvo.
+
 ## v19 — 19/12/2026
 - Projetos RF: filtros **Superintendência**, **Tipo de projeto** (Tipo AEGEA no formato antigo) e **Cesta do projeto** (Ponto focal no formato antigo) com seleção múltipla. Agora todos os filtros da aba aceitam mais de uma opção, menos Prioritário (formato antigo).
 - Clicar numa barra dos gráficos continua filtrando (marca só aquela opção; clicar de novo desmarca).
