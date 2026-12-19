@@ -1,5 +1,11 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v21 — 19/12/2026
+- Corrigido: o acompanhamento era um só por SAC, então escrever na linha “IMPLANTAÇÃO BOOSTER'S” trocava o texto da linha “SAA IPUCA” (as duas são do LB1.603). Agora **cada linha tem o próprio acompanhamento** (SAC + Descrição Sup.), como já acontecia com as listas de situação.
+- Textos gravados antes, por SAC, continuam aparecendo na linha certa quando dá para saber qual é (a gravação guardava a Descrição Sup. desde a v17, ou o SAC tem uma linha só). Ao salvar essa linha, o texto antigo passa para a entrada da linha.
+- Quando não dá para saber a linha (texto antigo de um SAC com várias linhas), o pop-up mostra o texto antigo num aviso, com o botão “Copiar para esta linha”.
+- Planilha no formato antigo (sem Descrição Sup.) continua com o acompanhamento por SAC.
+
 ## v20 — 19/12/2026
 - Pop-up do projeto: **Contratado, Projeto de engenharia, Desapropriação e Licenças viram listas editáveis**.
   - Contratado: Em andamento, Não, Sim, N/A. Projeto de engenharia, Desapropriação e Licenças: Sim, Não, N/A. Se a planilha tiver outro valor (ex.: Parcial, vazio), ele continua na lista.

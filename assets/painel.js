@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v20";
+  const VERSAO = "v21";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -159,6 +159,7 @@
       vistosId[r.chave] = (vistosId[r.chave] || 0) + 1;
       r.id = vistosId[r.chave] > 1 ? r.chave + "#" + vistosId[r.chave] : r.chave;
       r.chaveLinha = r.descSup ? r.chave + " | " + r.descSup : r.id;
+      r.chaveAcomp = r.descSup ? r.chaveLinha : r.chave;
       r.q2 = r.rfSem - r.rfTri;
       r.h2 = r.rfAno - r.rfSem;
       linhas.push(r);
@@ -276,6 +277,20 @@
       if (!base[id] || String((v && v.atualizado) || "") > String(base[id].atualizado || "")) base[id] = v;
     }
     return base;
+  }
+
+  // Acompanhamento de uma linha. Antes da v21 o texto era gravado por SAC (uma entrada para todas as
+  // linhas do SAC). Esse texto antigo vale para a linha certa quando dá para saber qual é: a entrada
+  // guarda a Descrição Sup. desde a v17, ou o SAC tem uma linha só. Se não der, ele aparece como aviso.
+  function acompDe(r) {
+    const proprio = E.acomp[r.chaveAcomp];
+    if (proprio) return { a: proprio };
+    if (r.chaveAcomp === r.chave) return { a: null };
+    const antigo = E.acomp[r.chave];
+    if (!antigo || !antigo.texto) return { a: null };
+    if (antigo.descricaoSup) return norm(antigo.descricaoSup) === norm(r.descSup) ? { a: antigo, antigoDaLinha: true } : { a: null };
+    const linhasSac = E.linhas.filter((x) => x.chave === r.chave).length;
+    return linhasSac === 1 ? { a: antigo, antigoDaLinha: true } : { a: null, antigoDoSac: antigo };
   }
 
   // Aplica sobre as linhas da planilha as situações alteradas no painel.
@@ -684,7 +699,7 @@
     }).join("") + "</tr>";
     if ($("#colunasRF .multi-painel").hidden) montaColunasRF();
     $("#tabela tbody").innerHTML = L.map((r) => {
-      const temAcomp = E.acomp[r.chave] && E.acomp[r.chave].texto;
+      const temAcomp = (acompDe(r).a || {}).texto;
       const cels = COLS.map(([k, , t]) => {
         if (k === "sup") return `<td>${seloSup(r)}<div class="sub">${esc(blocoCurto(r.bloco))}</div></td>`;
         if (k === "sac") return `<td class="proj"><b>${esc(r.sac)}</b>${temAcomp ? ' <span class="marca-acomp" title="Tem acompanhamento">✎</span>' : ""}<div>${esc(descLinha(r))}</div></td>`;
@@ -707,10 +722,9 @@
   function abrirModal(id, manterFoco) {
     const r = E.linhas.find((x) => x.id === id);
     if (!r) return;
-    const ch = r.chave;
-    E.aberto = ch;
-    const a = E.acomp[ch] || {};
-    const irmas = E.linhas.filter((x) => x.chave === ch).length;
+    E.aberto = r.id;
+    const ac = acompDe(r);
+    const a = ac.a || {};
     const t = E.temCol;
     const meta = a.atualizado ? "Última atualização: " + new Date(a.atualizado).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
     const campo = (rot, v) => `<div class="m-campo"><span>${esc(rot)}</span><b>${esc(v || "—")}</b></div>`;
@@ -735,12 +749,13 @@
           ["grupo", "Grupo classificação"], ["categoria", "Categoria"]].filter(([k]) => t.has(k)).map(([k, n]) => campo(n, r[k])).join("")}
       </div>
       <h4>Acompanhamento</h4>
-      ${irmas > 1 ? `<p class="nota">Vale para as ${irmas} linhas do SAC ${esc(r.sac)}.</p>` : ""}
-      <textarea data-acomp="${esc(ch)}" placeholder="Registre o andamento deste projeto…">${esc(a.texto || "")}</textarea>
+      ${ac.antigoDoSac ? `<div class="nota-legado">Comentário gravado antes para o SAC ${esc(r.sac)} inteiro (sem dizer a linha):
+        <q>${esc(ac.antigoDoSac.texto)}</q> <button type="button" class="link-volta" data-copiar-antigo>Copiar para esta linha</button></div>` : ""}
+      <textarea data-acomp="${esc(r.id)}" placeholder="Registre o andamento deste projeto…">${esc(a.texto || "")}</textarea>
       <div class="m-rodape">
         <span class="meta-acomp">${esc(meta)}</span>
         <span><button class="btn-limpar" type="button" data-fechar>Fechar</button>
-        <button class="btn-sec" type="button" data-salvar="${esc(ch)}">Salvar acompanhamento</button></span>
+        <button class="btn-sec" type="button" data-salvar="${esc(r.id)}">Salvar acompanhamento</button></span>
       </div>`;
     $("#modal").hidden = false;
     document.body.classList.add("modal-aberto");
@@ -800,11 +815,16 @@
     if (!ta) return;
     const texto = ta.value.trim();
     const agora = new Date().toISOString();
-    const r = E.linhas.find((x) => x.chave === id) || {};
+    const r = E.linhas.find((x) => x.id === id);
+    if (!r) return;
+    const chave = r.chaveAcomp;
+    const antigoDaLinha = acompDe(r).antigoDaLinha;
     const altera = (d) => {
-      juntaAcomp(d, E.acompMigrar); // traz o que estava na subpasta
-      d[id] = { texto, atualizado: agora, descricao: r.desc || "", descricaoSup: r.descSup || undefined };
-      if (!texto) delete d[id];
+      juntaAcomp(d, E.acompMigrar); // traz o que estava em outra pasta
+      d[chave] = { texto, atualizado: agora, sac: r.sac, descricao: r.desc || "", descricaoSup: r.descSup || undefined };
+      if (!texto) delete d[chave];
+      // O texto antigo (por SAC) era desta linha: passa a valer só a entrada da linha.
+      if (antigoDaLinha && chave !== r.chave) delete d[r.chave];
     };
     if (!(await gravaAcomp(altera))) return;
     aplicaSituacao();
@@ -849,7 +869,7 @@
       t.has("obs") ? [["obs", "Observações"]] : []);
     const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
     const linhas = [cols.map((c) => q(c[1])).join(";"), "Acompanhamento"].join(";");
-    const corpo = L.map((r) => cols.map(([k]) => (typeof r[k] === "number" ? r[k].toFixed(2).replace(".", ",") : q(r[k]))).concat(q((E.acomp[r.chave] || {}).texto || "")).join(";"));
+    const corpo = L.map((r) => cols.map(([k]) => (typeof r[k] === "number" ? r[k].toFixed(2).replace(".", ",") : q(r[k]))).concat(q((acompDe(r).a || {}).texto || "")).join(";"));
     const blob = new Blob(["﻿" + [linhas].concat(corpo).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -921,6 +941,12 @@
     }
     const vs = ev.target.closest("[data-volta-sit]");
     if (vs) { const r = E.linhas.find((x) => x.id === vs.dataset.linha); if (r) salvarSituacao(r.id, vs.dataset.voltaSit, r.planilha[vs.dataset.voltaSit] || ""); return; }
+    if (ev.target.closest("[data-copiar-antigo]")) {
+      const r = E.linhas.find((x) => x.id === E.aberto), ta = $("#modalCaixa textarea");
+      const ant = r && acompDe(r).antigoDoSac;
+      if (ant && ta) { ta.value = ant.texto + (ta.value.trim() ? "\n" + ta.value : ""); ta.focus(); }
+      return;
+    }
     const sv = ev.target.closest("[data-salvar]");
     if (sv) { salvarAcomp(sv.dataset.salvar); return; }
     const th = ev.target.closest("#tabela th[data-ordem]");
