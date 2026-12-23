@@ -1,5 +1,11 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v22 — 23/12/2026
+- Novo botão **📦 Gerar HTML** no topo: gera um arquivo .html único, com as planilhas carregadas (Projetos RF, Saldo, Compromisso, Orçado × Realizado e Nível de PEP) e, se marcado, o acompanhamento. Abre no Chrome/Edge sem a pasta do OneDrive e sem internet.
+- O arquivo é montado a partir do código-fonte original do painel (não da tela); só os dados mudam. Ele leva o próprio gerador: na cópia dá para trocar uma planilha e gerar de novo.
+- “Trocar planilha” confere se o arquivo é a planilha certa daquela aba antes de aceitar.
+- Na cópia, o acompanhamento começa com o que veio dentro dela e o que for escrito fica só naquele navegador.
+
 ## v21 — 19/12/2026
 - Corrigido: o acompanhamento era um só por SAC, então escrever na linha “IMPLANTAÇÃO BOOSTER'S” trocava o texto da linha “SAA IPUCA” (as duas são do LB1.603). Agora **cada linha tem o próprio acompanhamento** (SAC + Descrição Sup.), como já acontecia com as listas de situação.
 - Textos gravados antes, por SAC, continuam aparecendo na linha certa quando dá para saber qual é (a gravação guardava a Descrição Sup. desde a v17, ou o SAC tem uma linha só). Ao salvar essa linha, o texto antigo passa para a entrada da linha.

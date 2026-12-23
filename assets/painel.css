@@ -332,3 +332,21 @@ body.menu-recolhido .menu-item { padding-left: 10px; }
 
 .nota-legado { margin: 0 0 8px; padding: 8px 10px; border-radius: 6px; background: #f1f5f9; color: var(--muted); font-size: 12px; }
 .nota-legado q { display: block; margin: 4px 0; color: var(--ink); font-style: italic; }
+
+/* Gerador de HTML para compartilhar (v22) */
+.gerador-caixa { width: min(720px, 100%); }
+.gerador-caixa .g-h { margin: 16px 0 6px; }
+.g-base { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin-bottom: 6px; }
+.g-base b { font-size: 13px; color: var(--marinho); }
+.g-status { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.g-status.ok { color: var(--ok-texto); }
+.g-status.erro { color: var(--laranja-texto); }
+.g-status.vazio { font-style: italic; }
+.g-trocar { white-space: nowrap; }
+.g-opcao { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 12px 0 8px; }
+.g-aviso { background: var(--atencao-fundo); color: var(--atencao-texto); border-radius: 6px; padding: 8px 12px; font-size: 12px; }
+.g-msg { margin-top: 10px; font-size: 13px; color: var(--ok-texto); }
+.g-msg.erro { color: var(--laranja-texto); }
+.btn-limpar[disabled] { opacity: .45; cursor: default; }
+.faixa-copia { background: var(--info-fundo); color: var(--info-texto); border-bottom: 1px solid var(--line); padding: 8px 24px; font-size: 13px; }
+@media print { #btnGerador, .faixa-copia { display: none; } }

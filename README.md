@@ -35,3 +35,11 @@ O painel aceita os dois formatos da planilha de projetos (a ordem das colunas n�
 - **Formato antigo:** Bloco, Superintendência, Unidade, Projeto, Projeto SAC, Descrição, Tipo de Projeto, Tipo Macro, Tipo AEGEA, Responsabilidade PEP, Ponto Focal Gerencial, Prioritário?, RF <ano>, RF Tri, RF 1 Sem., Contratado, Projeto Engenharia, Desapropriação, Licenças, Observações.
 
 Histórico de versões: `CHANGELOG.md`.
+
+## Compartilhar sem a pasta (📦 Gerar HTML)
+
+O botão **📦 Gerar HTML** baixa um arquivo `Painel_CAPEX_dd.mm.aaaa.html` com as planilhas carregadas dentro dele. Quem recebe abre no Chrome ou no Edge, sem OneDrive e sem internet, e vê os dados daquela data.
+
+- O arquivo é montado a partir do código-fonte do painel; só os dados mudam.
+- Para atualizar, abra o gerador (no site ou na própria cópia), clique em **Trocar planilha** na base que mudou e gere de novo.
+- O arquivo leva dados da empresa: mande só para quem pode vê-los e **nunca** o coloque neste repositório (o `.gitignore` bloqueia `Painel_CAPEX_*.html`).

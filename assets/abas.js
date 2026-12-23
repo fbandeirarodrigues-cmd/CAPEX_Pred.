@@ -447,7 +447,7 @@
     fs.innerHTML = b.folhas.map((n, i) => `<option value="${i}"${n === b.folha ? " selected" : ""}>${esc(n)}</option>`).join("");
     fs.hidden = b.folhas.length < 2;
     const quando = e.origem.modificado ? " · atualizada em " + e.origem.modificado.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
-    $("[data-fonte]", sec).textContent = (e.origem.tipo === "pasta" ? "Pasta › " : "Arquivo › ") + e.origem.nome + " (aba " + b.folha + ")" + quando + " · " + fmtInt.format(b.linhas.length) + " linhas";
+    $("[data-fonte]", sec).textContent = (e.origem.tipo === "pasta" ? "Pasta › " : e.origem.tipo === "embutido" ? "Cópia embutida › " : "Arquivo › ") + e.origem.nome + " (aba " + b.folha + ")" + quando + " · " + fmtInt.format(b.linhas.length) + " linhas";
     $("[data-vazio]", sec).hidden = true;
     $("[data-conteudo]", sec).hidden = false;
     montaFiltros(id);
@@ -842,5 +842,13 @@
   mostra((location.hash || "").slice(1) || localStorage.getItem(ESCOPO + "__aba") || "capex");
   window.addEventListener("hashchange", () => mostra(location.hash.slice(1)));
 
-  window.AbasPainel = { aoConectar, abrirArquivo, ativa: () => (visaoAtiva() ? visaoAtiva() : "capex"), mostra, EST, lerTabela, VISOES };
+  // Cópia gerada pelo "Gerar HTML": as planilhas vêm dentro do arquivo.
+  if (window.CapexPacote) {
+    for (const id of Object.keys(VISOES)) {
+      const b = window.CapexPacote.base(id);
+      if (b) carregaBuffer(id, b.buffer, b.origem);
+    }
+  }
+
+  window.AbasPainel = { aoConectar, abrirArquivo, carregaBuffer, ativa: () => (visaoAtiva() ? visaoAtiva() : "capex"), mostra, EST, lerTabela, VISOES };
 })();

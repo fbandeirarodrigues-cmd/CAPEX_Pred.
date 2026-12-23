@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v21";
+  const VERSAO = "v22";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -243,7 +243,7 @@
       aplicaBase(lerPlanilha(buf, item.nome), {
         tipo: "pasta", nome: item.nome, pasta: E.pastaNome,
         modificado: item.modificado || (item.arquivo && new Date(item.arquivo.lastModified)),
-      });
+      }, buf);
     } catch (e) {
       aviso("Erro ao ler “" + item.nome + "”: " + (e.message || e), true);
     }
@@ -307,6 +307,16 @@
     }
   }
 
+  // Numa cópia gerada pelo "Gerar HTML", o acompanhamento começa com o que veio dentro dela
+  // e o que a pessoa escrever fica no navegador, numa chave só daquela cópia.
+  const PAC = window.CapexPacote && window.CapexPacote.gerado ? window.CapexPacote : null;
+  const CHAVE_LOCAL = ESCOPO + "__acompanhamento" + (PAC ? "__copia_" + PAC.gerado : "");
+  function acompLocal() {
+    const t = localStorage.getItem(CHAVE_LOCAL);
+    if (t) return JSON.parse(t);
+    return PAC && PAC.acomp ? JSON.parse(JSON.stringify(PAC.acomp)) : {};
+  }
+
   async function carregaAcompanhamento() {
     E.acomp = {};
     E.acompMigrar = {};
@@ -325,7 +335,7 @@
         aviso(novos.length + " acompanhamento(s) encontrados em " + E.jsonsOutros.map((a) => (a.nome.includes("/") ? a.nome : E.pastaNome + "/" + a.nome)).join(", ") + ". Eles entram no arquivo da pasta “" + E.pastaAcomp + "” no próximo salvamento.", false);
       } else E.acompMigrar = {};
     } else {
-      try { E.acomp = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}"); } catch (e) { E.acomp = {}; }
+      try { E.acomp = acompLocal(); } catch (e) { E.acomp = {}; }
     }
     atualizaStatusGravacao();
     aplicaSituacao();
@@ -336,7 +346,7 @@
     const el = $("#statusGravacao");
     el.classList.remove("alerta");
     if (pasta && pasta.handleAtual) el.textContent = "Acompanhamento gravado em “" + (E.pastaAcomp || E.pastaNome || "") + "/" + ARQ_ACOMP + "”";
-    else el.textContent = "Acompanhamento salvo só neste navegador (conecte a pasta para compartilhar)";
+    else el.textContent = PAC ? "Cópia gerada: o acompanhamento que você escrever fica só neste navegador" : "Acompanhamento salvo só neste navegador (conecte a pasta para compartilhar)";
   }
 
   // ---------- Carregar base ----------
@@ -367,7 +377,8 @@
     if (!colTab().cols.some((c) => c[0] === E.ordem.col)) E.ordem = { col: "rfAno", dir: -1 };
   }
 
-  function aplicaBase(base, origem) {
+  function aplicaBase(base, origem, buffer) {
+    E.buffer = buffer || null;
     E.ano = base.ano;
     E.anos = base.anos || [base.ano];
     E.cadencia = base.cadencia !== false;
@@ -843,9 +854,9 @@
         E.acompMigrar = {};
         aviso((texto ? texto + " " : "Acompanhamento gravado. ") + "Arquivo: “" + (E.pastaAcomp || E.pastaNome) + "/" + ARQ_ACOMP + "”.");
       } else {
-        const d = JSON.parse(localStorage.getItem(ESCOPO + "__acompanhamento") || "{}");
+        const d = acompLocal();
         altera(d);
-        localStorage.setItem(ESCOPO + "__acompanhamento", JSON.stringify(d));
+        localStorage.setItem(CHAVE_LOCAL, JSON.stringify(d));
         E.acomp = d;
         aviso((texto ? texto + " " : "Acompanhamento salvo. ") + "Ficou só neste navegador; conecte a pasta para compartilhar.", false);
       }
@@ -991,7 +1002,8 @@
       return;
     }
     try {
-      aplicaBase(lerPlanilha(await f.arrayBuffer(), f.name), { tipo: "arquivo", nome: f.name, modificado: new Date(f.lastModified) });
+      const buf = await f.arrayBuffer();
+      aplicaBase(lerPlanilha(buf, f.name), { tipo: "arquivo", nome: f.name, modificado: new Date(f.lastModified) }, buf);
       if (!(pasta && pasta.handleAtual)) carregaAcompanhamento();
     } catch (e) { aviso("Erro ao ler a planilha: " + (e.message || e), true); }
     ev.target.value = "";
@@ -999,7 +1011,13 @@
 
   // ---------- Início ----------
   if (pasta && !pasta.suportado) $("#btnAlt").hidden = false;
-  if (window.CAPEX_EMBUTIDO) {
+  const embutida = window.CapexPacote && window.CapexPacote.base("capex");
+  if (embutida) {
+    try {
+      aplicaBase(lerPlanilha(embutida.buffer, embutida.origem.nome), embutida.origem, embutida.buffer);
+      carregaAcompanhamento();
+    } catch (e) { aviso("Erro na planilha embutida: " + (e.message || e), true); }
+  } else if (window.CAPEX_EMBUTIDO) {
     const emb = window.CAPEX_EMBUTIDO;
     try {
       const base = converterMatriz(emb.matriz, emb.iCab || 0);
@@ -1009,5 +1027,8 @@
   }
   if (pasta) pasta.reconectarAoAbrir(aoConectar, "#btnPasta");
 
-  window.PainelCapex = { E, lerPlanilha, converterMatriz, versao: VERSAO };
+  function carregaBuffer(buf, origem) {
+    aplicaBase(lerPlanilha(buf, origem.nome), origem, buf);
+  }
+  window.PainelCapex = { E, lerPlanilha, converterMatriz, carregaBuffer, recarregaAcomp: carregaAcompanhamento, versao: VERSAO };
 })();
