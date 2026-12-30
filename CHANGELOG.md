@@ -1,5 +1,8 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v27 — 30/12/2026
+- Acompanhamento e situações salvos com uma Descrição Sup. que mudou depois na planilha voltam a aparecer: se o SAC tem uma linha só, valem para essa linha (e passam para a descrição atual no próximo salvamento); se tem várias, aparecem como aviso no pop-up.
+
 ## v26 — 30/12/2026
 - Acompanhamento no modelo da skill **registro-json** (tratativas do DRE_ARREC): cada linha tem um **histórico** que só cresce, com etapa (Contratação, Projeto de engenharia, Licença, Desapropriação, Execução, Pendência), texto, data e hora e o RF do ano no momento.
 - Chip **Pendente / Em andamento** na tabela e no pop-up, contando só os registros do mês atual; no mês seguinte volta a Pendente.

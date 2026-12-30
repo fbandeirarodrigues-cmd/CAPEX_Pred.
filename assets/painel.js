@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v26";
+  const VERSAO = "v27";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -308,10 +308,24 @@
   // Acompanhamento de uma linha. Antes da v21 o texto era gravado por SAC (uma entrada para todas as
   // linhas do SAC). Esse texto antigo vale para a linha certa quando dá para saber qual é: a entrada
   // guarda a Descrição Sup. desde a v17, ou o SAC tem uma linha só. Se não der, ele aparece como aviso.
+  // Entradas "SAC | descrição" cuja descrição não existe mais na planilha (a Descrição Sup. foi alterada
+  // depois que o texto foi salvo). A mais recente primeiro.
+  function orfas(r, prefixo) {
+    const ini = prefixo + r.chave + " | ";
+    const atuais = new Set(E.linhas.filter((x) => x.chave === r.chave).map((x) => prefixo + x.chaveLinha));
+    return Object.entries(E.acomp || {})
+      .filter(([k]) => k.startsWith(ini) && !atuais.has(k))
+      .map(([k, v]) => Object.assign({ descAntiga: k.slice(ini.length) }, v))
+      .sort((a, b) => String(b.atualizado || "").localeCompare(String(a.atualizado || "")));
+  }
+  const unicaDoSac = (r) => E.linhas.filter((x) => x.chave === r.chave).length === 1;
+
   function acompDe(r) {
     const proprio = E.acomp[r.chaveAcomp];
     if (proprio) return { a: proprio };
     if (r.chaveAcomp === r.chave) return { a: null };
+    const orf = orfas(r, "").filter((x) => x.texto);
+    if (orf.length) return unicaDoSac(r) ? { a: orf[0], antigoDaLinha: true } : { a: null, antigoDoSac: orf[0] };
     const antigo = E.acomp[r.chave];
     if (!antigo || !antigo.texto) return { a: null };
     if (antigo.descricaoSup) return norm(antigo.descricaoSup) === norm(r.descSup) ? { a: antigo, antigoDaLinha: true } : { a: null };
@@ -323,7 +337,8 @@
   function aplicaSituacao() {
     for (const r of E.linhas) {
       if (!r.planilha) { r.planilha = {}; for (const [k] of PRONTIDAO) r.planilha[k] = r[k]; }
-      const alt = (E.acomp && E.acomp[PREFIXO_SIT + r.chaveLinha]) || {};
+      // Situação salva com uma Descrição Sup. que mudou depois: vale se o SAC tem uma linha só.
+      const alt = (E.acomp && E.acomp[PREFIXO_SIT + r.chaveLinha]) || (unicaDoSac(r) && orfas(r, PREFIXO_SIT)[0]) || {};
       r.alterado = {};
       for (const [k] of PRONTIDAO) {
         const temAlt = Object.prototype.hasOwnProperty.call(alt, k);
@@ -788,7 +803,7 @@
       </div>
       <h4>Registros de acompanhamento</h4>
       ${regResumo(r)}
-      ${ac.antigoDoSac ? `<div class="nota-legado">Comentário gravado antes para o SAC ${esc(r.sac)} inteiro (sem dizer a linha):
+      ${ac.antigoDoSac ? `<div class="nota-legado">${ac.antigoDoSac.descAntiga ? `Comentário gravado antes para “${esc(ac.antigoDoSac.descAntiga)}” (essa descrição não está mais na planilha):` : `Comentário gravado antes para o SAC ${esc(r.sac)} inteiro (sem dizer a linha):`}
         <q>${esc(ac.antigoDoSac.texto)}</q></div>` : ""}
       <div class="m-rodape">
         <span class="nota">Status do mês: “Em andamento” se houver registro em ${esc(mesAbrevPt(mesHoje()))}; no mês seguinte volta a “Pendente”.</span>
@@ -839,7 +854,13 @@
     const daPlanilha = valor === (r.planilha[campo] || "");
     const altera = (d) => {
       juntaAcomp(d, E.acompMigrar);
+      // Se a situação vinha de uma descrição antiga (SAC com uma linha só), passa para a descrição atual.
+      const orf = !d[chave] && unicaDoSac(r) ? orfas(r, PREFIXO_SIT)[0] : null;
       const e = Object.assign({}, d[chave] || {});
+      if (orf) {
+        for (const [k] of PRONTIDAO) if (Object.prototype.hasOwnProperty.call(orf, k)) e[k] = orf[k];
+        for (const k of Object.keys(d)) if (k.startsWith(PREFIXO_SIT + r.chave + " | ") && k !== chave) delete d[k];
+      }
       if (daPlanilha) delete e[campo]; else e[campo] = valor;
       delete e.atualizado; delete e.sac; delete e.descricao;
       if (!Object.keys(e).length) { delete d[chave]; return; }
