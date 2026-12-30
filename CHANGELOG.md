@@ -1,5 +1,11 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v23 — 30/12/2026
+- Paleta oficial da skill **cores-aguas** aplicada: bloco de cores completo no CSS e nenhuma cor fora da paleta.
+- Leste em marinho (#1A2740) e Interior em azul (#176b9c) nos gráficos; selos Leste (informativo) e Interior (água) da tabela de estados.
+- Aba ativa e destaques do menu em ciano (#16a5b8); fundo do menu em navy (#102840).
+- Faixa de pasta, N/A, vazio e notas passam a usar as cores de estado da paleta.
+
 ## v22 — 23/12/2026
 - Novo botão **📦 Gerar HTML** no topo: gera um arquivo .html único, com as planilhas carregadas (Projetos RF, Saldo, Compromisso, Orçado × Realizado e Nível de PEP) e, se marcado, o acompanhamento. Abre no Chrome/Edge sem a pasta do OneDrive e sem internet.
 - O arquivo é montado a partir do código-fonte original do painel (não da tela); só os dados mudam. Ele leva o próprio gerador: na cópia dá para trocar uma planilha e gerar de novo.

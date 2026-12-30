@@ -692,7 +692,7 @@
     const ks = Object.keys(pm).map(Number).sort();
     const maxM = Math.max(...ks.flatMap((k) => pm[k].map(Math.abs)), 1);
     $("[data-nota-mes]", sec).textContent = "Versão do orçado: " + (e.versao || "—") + ". Barras: orçado (claro) e realizado (escuro). Realizado acima do orçado aparece em laranja.";
-    $("[data-grafico-mes]", sec).innerHTML = `<div class="legenda"><span><i style="background:var(--graf-anterior,#A7B5CB)"></i>Orçado</span><span><i style="background:var(--marinho)"></i>Realizado</span><span><i style="background:var(--laranja)"></i>Realizado acima do orçado</span></div>
+    $("[data-grafico-mes]", sec).innerHTML = `<div class="legenda"><span><i style="background:var(--graf-anterior)"></i>Orçado</span><span><i style="background:var(--marinho)"></i>Realizado</span><span><i style="background:var(--laranja)"></i>Realizado acima do orçado</span></div>
       <div class="colunas-mes">` + ks.map((k) => {
         const [o, r] = pm[k];
         const acima = r > o + 0.5;
@@ -700,7 +700,7 @@
         return `<div class="col-mes" data-tip="${esc(tip)}">
           <div class="col-val num">${fmtMi(r, true)}</div>
           <div class="col-barras">
-            <div class="col-b" style="height:${(Math.max(o, 0) / maxM) * 100}%;background:#A7B5CB"></div>
+            <div class="col-b" style="height:${(Math.max(o, 0) / maxM) * 100}%;background:var(--graf-anterior)"></div>
             <div class="col-b" style="height:${(Math.max(r, 0) / maxM) * 100}%;background:${acima ? "var(--laranja)" : "var(--marinho)"}"></div>
           </div>
           <div class="col-rot">${rotMes(k)}</div></div>`;
@@ -734,7 +734,7 @@
       const max = Math.max(...lista.flatMap(([, x]) => [Math.abs(x.o), Math.abs(x.r)]), 1);
       const legenda = porSup
         ? supsPresentes.map((sv) => `<span><i style="background:${corSup(sv)}"></i>Realizado ${esc(sv)}</span>`).join("") + `<span><i class="leg-traco"></i>Orçado</span>`
-        : `<span><i style="background:#A7B5CB"></i>Orçado</span><span><i style="background:var(--marinho)"></i>Realizado</span><span><i style="background:var(--laranja)"></i>Realizado acima do orçado</span>`;
+        : `<span><i style="background:var(--graf-anterior)"></i>Orçado</span><span><i style="background:var(--marinho)"></i>Realizado</span><span><i style="background:var(--laranja)"></i>Realizado acima do orçado</span>`;
       $("[data-grafico]", sec).innerHTML = `<div class="legenda">${legenda}</div><div class="barras${porSup ? " barras-proj" : ""}">` +
         lista.map(([k, x]) => {
           const { o, r } = x;
@@ -747,7 +747,7 @@
             ? `<div class="barra-empilhada"><div class="barra-trilho" style="width:${(Math.max(r, 0) / max) * 100}%">` +
                 partes.filter(([, [, rr]]) => rr > 0).map(([sv, [, rr]]) => `<div class="seg" style="flex:${rr} 0 0;background:${corSup(sv)}"></div>`).join("") +
                 `</div><div class="marca-orc" style="left:${(Math.max(o, 0) / max) * 100}%"></div></div>`
-            : `<div class="duplas"><div class="barra-trilho" style="width:${(Math.max(o, 0) / max) * 100}%"><div class="seg" style="flex:1 0 0;background:#A7B5CB"></div></div>
+            : `<div class="duplas"><div class="barra-trilho" style="width:${(Math.max(o, 0) / max) * 100}%"><div class="seg" style="flex:1 0 0;background:var(--graf-anterior)"></div></div>
               <div class="barra-trilho" style="width:${(Math.max(r, 0) / max) * 100}%"><div class="seg" style="flex:1 0 0;background:${r > o + 0.5 ? "var(--laranja)" : "var(--marinho)"}"></div></div></div>`;
           return `<div class="barra-linha dupla${outros ? "" : " clicavel"}${e.filtroGrupo === k ? " sel" : ""}"${outros ? "" : ` data-grupo-valor="${esc(k)}"`} data-tip="${esc(tip)}">
             <div class="barra-rotulo" title="${esc(k)}">${esc(k)}</div>${corpo}
