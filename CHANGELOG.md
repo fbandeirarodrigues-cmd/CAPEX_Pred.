@@ -1,5 +1,8 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v25 — 30/12/2026
+- Cabeçalho no mesmo padrão do menu lateral: degradê Azul Mar sombra → Azul Mar (#111799 → #0027BD), filete Turquesa (#17E3CB) embaixo e textos auxiliares em Turquesa.
+
 ## v24 — 30/12/2026
 - Menu lateral no padrão da skill **menu-lateral** (painel DRE_ARREC v3.21.0): fundo Azul Mar sombra (#111799), aba ativa em pílula Azul Mar (#0027BD) com filete Turquesa, ícones de traço, grupos "Execução" (Saldo, Compromisso) e "Planejamento" (CAPEX, Nível de PEP) e rodapé "Superintendência Leste".
 - Recolhido, o menu mostra só os ícones. No celular continua a barra no topo; não sai na impressão.
