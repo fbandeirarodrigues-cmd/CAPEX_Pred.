@@ -116,10 +116,10 @@
 
   // ---------- Menu ----------
   const ABAS = [
-    { id: "saldo", nome: "Saldo", sigla: "S" },
-    { id: "compromisso", nome: "Compromisso", sigla: "C" },
-    { id: "capex", nome: "CAPEX", sigla: "CX" },
-    { id: "pep", nome: "Nível de PEP", sigla: "P" },
+    { id: "saldo", nome: "Saldo", grupo: "Execução", icone: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V7z"/><path d="M4 7l11-3v3"/><circle cx="16" cy="13.5" r="1.3"/>' },
+    { id: "compromisso", nome: "Compromisso", grupo: "Execução", icone: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>' },
+    { id: "capex", nome: "CAPEX", grupo: "Planejamento", icone: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>' },
+    { id: "pep", nome: "Nível de PEP", grupo: "Planejamento", icone: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>' },
   ];
   let ativa = "capex";
   let subCapex = localStorage.getItem(ESCOPO + "__sub_capex") || "rf";
@@ -129,9 +129,10 @@
 
   function montaMenu() {
     const nav = $("#menuAbas");
-    nav.innerHTML = ABAS.map((a) =>
+    nav.innerHTML = ABAS.map((a, i) =>
+      (i === 0 || ABAS[i - 1].grupo !== a.grupo ? `<div class="menu-grupo">${esc(a.grupo)}</div>` : "") +
       `<button type="button" class="menu-item" data-aba="${a.id}" title="${esc(a.nome)}">
-        <span class="menu-sigla">${esc(a.sigla)}</span><span class="menu-nome">${esc(a.nome)}</span></button>`).join("");
+        <svg class="menu-icone" viewBox="0 0 24 24" aria-hidden="true">${a.icone}</svg><span class="menu-nome">${esc(a.nome)}</span></button>`).join("");
     nav.addEventListener("click", (ev) => { const b = ev.target.closest("[data-aba]"); if (b) mostra(b.dataset.aba); });
     $("#btnRecolher").addEventListener("click", () => {
       const rec = document.body.classList.toggle("menu-recolhido");
