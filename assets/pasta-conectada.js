@@ -273,21 +273,25 @@
 
     // Lê o JSON na hora, aplica só a mudança e grava (fila: uma gravação por vez).
     api.atualizarJson = function (nome, altera) {
-      return naFila(async () => {
+      // Fila na aba e trava entre abas (Web Locks). JSON corrompido não é sobrescrito.
+      const executa = async () => {
         const dir = await garanteGravacao();
         const fh = await pegaArquivo(dir, nome, true);
         let dados = {};
-        try {
-          const txt = await (await fh.getFile()).text();
-          if (txt.trim()) dados = JSON.parse(txt);
-        } catch (e) { dados = {}; }
+        const txt = await (await fh.getFile()).text();
+        if (txt.trim()) {
+          try { dados = JSON.parse(txt); } catch (e) {
+            throw new Error("o arquivo “" + nome + "” não é um JSON válido; nada foi gravado para não apagar o que está nele. Confira o arquivo no OneDrive (Histórico de versões).");
+          }
+        }
         const r = altera(dados);
         if (r !== undefined) dados = r;
         const w = await fh.createWritable();
         await w.write(JSON.stringify(dados, null, 2));
         await w.close();
         return dados;
-      });
+      };
+      return naFila(() => (navigator.locks ? navigator.locks.request(ESC + "::json:" + nome, executa) : executa()));
     };
 
     return api;

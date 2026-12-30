@@ -363,3 +363,8 @@ body.menu-recolhido .menu-item { justify-content: center; padding: 12px 0; }
 .btn-limpar[disabled] { opacity: .45; cursor: default; }
 .faixa-copia { background: var(--info-fundo); color: var(--info-texto); border-bottom: 1px solid var(--line); padding: 8px 24px; font-size: 13px; }
 @media print { #btnGerador, .faixa-copia { display: none; } }
+
+/* Registros de acompanhamento (skill registro-json) no pop-up e na tabela (v26) */
+.m-reg { display: flex; gap: 10px; align-items: flex-start; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+.m-reg q { display: block; margin-top: 4px; color: var(--ink); quotes: "“" "”"; }
+td.proj .rj-chip { vertical-align: 1px; }

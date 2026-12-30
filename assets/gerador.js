@@ -46,6 +46,7 @@
   window.CapexPacote = {
     gerado: PACOTE ? PACOTE.gerado : null,
     acomp: PACOTE && PACOTE.acomp ? PACOTE.acomp : null,
+    registros: PACOTE && PACOTE.registros ? PACOTE.registros : null,
     base(id) {
       const b = PACOTE && PACOTE.bases && PACOTE.bases[id];
       if (!b) return null;
@@ -126,7 +127,9 @@
 
   function desenha(msg, erro) {
     const P = window.PainelCapex;
-    const nAcomp = P ? Object.keys(P.E.acomp || {}).length : 0;
+    const nReg = P && P.reg ? Object.values(P.reg.exportar() || {}).reduce((t, x) => t + ((x && x.hist) || []).length, 0) : 0;
+    const nSit = P ? Object.keys(P.E.acomp || {}).filter((k) => k.startsWith("situacao::")).length : 0;
+    const nAcomp = nReg + nSit;
     caixa.innerHTML = `
       <div class="m-topo">
         <div><h2 id="geradorTitulo">Gerar HTML para compartilhar</h2>
@@ -136,8 +139,8 @@
       <h4 class="g-h">Bases que vão no arquivo</h4>
       ${BASES.map(linhaBase).join("")}
       <label class="g-opcao"><input type="checkbox" id="gAcomp" ${nAcomp ? "checked" : "disabled"}>
-        Incluir o acompanhamento e as situações alteradas (${nAcomp.toLocaleString("pt-BR")} registro${nAcomp === 1 ? "" : "s"})</label>
-      <div class="g-aviso">⚠ O arquivo leva os dados das planilhas. Mande só para quem pode ver esses dados. Quem receber vê os dados desta data; o que ele escrever fica só no navegador dele.</div>
+        Incluir os registros de acompanhamento (${nReg.toLocaleString("pt-BR")}) e as situações alteradas (${nSit.toLocaleString("pt-BR")}). Na cópia, os registros ficam somente leitura.</label>
+      <div class="g-aviso">⚠ O arquivo leva os dados das planilhas. Mande só para quem pode ver esses dados. Quem receber vê os dados desta data.</div>
       <div class="g-msg ${erro ? "erro" : ""}" ${msg ? "" : "hidden"}>${esc(msg || "")}</div>
       <div class="m-rodape">
         <span class="nota">Para atualizar: troque a planilha acima e gere de novo. O arquivo gerado também tem este botão.</span>
@@ -246,7 +249,8 @@
       }
       if (!Object.keys(bases).length) { msg("Nenhuma base carregada. Conecte a pasta ou troque uma planilha acima.", true); return; }
       const P = window.PainelCapex;
-      const pacote = { gerado: new Date().toISOString(), versao: P ? P.versao : "", bases, acomp: comAcomp && P ? P.E.acomp : {} };
+      const pacote = { gerado: new Date().toISOString(), versao: P ? P.versao : "", bases,
+        acomp: comAcomp && P ? P.E.acomp : {}, registros: comAcomp && P && P.reg ? P.reg.exportar() : {} };
       const html = montaHtml(await pegaModelo(), pacote);
       const d = new Date(), dd = String(d.getDate()).padStart(2, "0"), mm = String(d.getMonth() + 1).padStart(2, "0");
       const nome = "Painel_CAPEX_" + dd + "." + mm + "." + d.getFullYear() + ".html";
@@ -266,7 +270,7 @@
   if (PACOTE) {
     const f = document.createElement("div");
     f.className = "faixa-copia";
-    f.innerHTML = `📦 <b>Cópia gerada em ${esc(fmtData(PACOTE.gerado))}</b> com os dados dessa data. O acompanhamento que você escrever aqui fica só neste navegador. Para atualizar, use “📦 Gerar HTML” › Trocar planilha.`;
+    f.innerHTML = `📦 <b>Cópia gerada em ${esc(fmtData(PACOTE.gerado))}</b> com os dados dessa data. Os registros de acompanhamento são somente leitura. Para atualizar, use “📦 Gerar HTML” › Trocar planilha.`;
     const topo = $(".topo");
     if (topo) topo.after(f);
   }

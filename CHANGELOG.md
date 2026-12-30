@@ -1,5 +1,13 @@
 # Changelog — Painel CAPEX · Leste e Interior
 
+## v26 — 30/12/2026
+- Acompanhamento no modelo da skill **registro-json** (tratativas do DRE_ARREC): cada linha tem um **histórico** que só cresce, com etapa (Contratação, Projeto de engenharia, Licença, Desapropriação, Execução, Pendência), texto, data e hora e o RF do ano no momento.
+- Chip **Pendente / Em andamento** na tabela e no pop-up, contando só os registros do mês atual; no mês seguinte volta a Pendente.
+- Arquivo novo: `2027_CAPEX/Registros JSON/capex2027_registros.json`, criado na primeira gravação. O texto de acompanhamento antigo entra como primeiro registro de cada linha (o arquivo antigo não é apagado).
+- Gravação segura entre pessoas e entre abas (trava Web Locks); JSON corrompido não é sobrescrito.
+- Sem pasta conectada, ou numa cópia do "Gerar HTML", os registros ficam somente leitura.
+- CSV: colunas Status do mês, Etapa, Último registro e Histórico.
+
 ## v25 — 30/12/2026
 - Cabeçalho no mesmo padrão do menu lateral: degradê Azul Mar sombra → Azul Mar (#111799 → #0027BD), filete Turquesa (#17E3CB) embaixo e textos auxiliares em Turquesa.
 

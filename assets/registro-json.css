@@ -1,0 +1,38 @@
+/* registro-json.css — popup e chip do registro em JSON (mesmo visual das tratativas do DRE_ARREC). Cores: cores-aguas. */
+.rj-dlg { border:0; padding:0; border-radius:12px; width:min(720px, 94vw); max-height:90vh; box-shadow:0 20px 60px rgba(10,16,80,.35); font-family:Arial, Helvetica, sans-serif; color:#191B23; }
+.rj-dlg::backdrop { background:rgba(10,16,60,.45); }
+.rj-c { display:flex; flex-direction:column; max-height:90vh; }
+.rj-t { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:16px 20px 10px; border-bottom:1px solid #E2E5F0; }
+.rj-t h2 { margin:0; font-size:17px; color:#0027BD; }
+.rj-t p { margin:3px 0 0; font-size:11.5px; color:#44495C; }
+.rj-b { display:flex; gap:8px; align-items:center; }
+.rj-x { width:34px; height:34px; border:0; border-radius:8px; background:#EEF0F7; color:#0027BD; font-size:16px; cursor:pointer; }
+.rj-s { overflow:auto; padding:14px 20px; }
+.rj-r { margin:0; padding:8px 20px 12px; font-size:11px; color:#44495C; border-top:1px solid #E2E5F0; }
+.rj-chip { display:inline-block; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:6px; white-space:nowrap; }
+.rj-chip.pend { background:#EEF0F4; color:#44495C; }
+.rj-chip.em { background:#FFEBD2; color:#A85400; }
+.rj-chip i { display:inline-block; width:1px; height:.95em; margin:0 5px; vertical-align:-1px; background:currentColor; opacity:.45; }
+.rj-cats { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:10px; }
+.rj-cats > span { font-size:12px; font-weight:700; margin-right:4px; }
+.rj-cat { font:700 12px Arial, sans-serif; padding:5px 12px; border-radius:16px; border:1px solid #D5D9E6; background:#fff; color:#0027BD; cursor:pointer; }
+.rj-cat:hover { border-color:#FE952B; }
+.rj-cat.sel { background:#FE952B; border-color:#FE952B; color:#fff; }
+.rj-l { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:700; }
+.rj-l textarea { font:13px Arial, sans-serif; padding:9px 10px; border:1px solid #C9CEEA; border-radius:8px; resize:vertical; }
+.rj-l textarea:focus { outline:2px solid #0027BD; border-color:transparent; }
+.rj-a { display:flex; align-items:center; gap:12px; margin:8px 0 14px; }
+.rj-salvar { font:700 13px Arial, sans-serif; padding:8px 16px; border:0; border-radius:18px; background:#0027BD; color:#fff; cursor:pointer; }
+.rj-salvar:disabled { opacity:.5; cursor:default; }
+.rj-msg { font-size:11.5px; color:#13863F; } .rj-msg.erro { color:#D93A3F; }
+.rj-s h3 { font-size:12.5px; color:#0027BD; margin:6px 0; }
+.rj-nota { margin:-4px 0 8px; font-size:11px; color:#44495C; }
+.rj-h { list-style:none; margin:0; padding:0; }
+.rj-h li { border-left:3px solid #C9CED9; padding:5px 10px; margin-bottom:8px; background:#F5F6FA; }
+.rj-h li.mes { border-left-color:#FFB766; background:#FFF8EF; }
+.rj-h time { font-size:10.5px; color:#44495C; font-weight:700; }
+.rj-h small { margin-left:8px; font-size:10.5px; color:#44495C; }
+.rj-hc { display:inline-block; margin-left:8px; font-size:10px; font-weight:700; padding:0 7px; border-radius:6px; background:#FFEBD2; color:#A85400; }
+.rj-h p { margin:2px 0 0; font-size:12.5px; white-space:pre-wrap; }
+.rj-ro { margin:0 0 12px; padding:9px 12px; background:#F1F3F8; border-radius:8px; font-size:12px; }
+.rj-vazio { font-size:12px; color:#44495C; }

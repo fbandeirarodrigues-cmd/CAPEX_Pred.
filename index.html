@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel CAPEX 2027 · Leste e Interior</title>
-<link rel="stylesheet" href="assets/painel.css?v=25">
+<link rel="stylesheet" href="assets/painel.css?v=26">
+<link rel="stylesheet" href="assets/registro-json.css?v=26">
 </head>
 <body>
 <aside class="menu" aria-label="Abas do painel">
@@ -28,7 +29,7 @@
       <button id="btnAlt" class="btn-topo" type="button" hidden title="Lê a pasta sem gravar (Firefox, celular)">Modo alternativo</button>
       <label class="btn-topo" title="Abrir a planilha direto, sem conectar pasta">📄 Abrir planilha<input id="inpArquivo" type="file" accept=".xlsx,.xls" hidden></label>
       <select id="selArquivo" class="sel-topo" hidden title="Planilha da pasta"></select>
-      <span class="versao">v25</span>
+      <span class="versao">v26</span>
     </div>
   </div>
   <div class="dica-pasta">Pasta: <b>2027_CAPEX</b> no OneDrive, ou uma pasta acima dela. O acompanhamento é gravado sempre na pasta da planilha (2027_CAPEX). Na primeira vez, clique em “Conectar pasta” e marque “Permitir em todas as visitas”.</div>
@@ -123,7 +124,7 @@
           <tfoot></tfoot>
         </table>
       </div>
-      <p class="nota">Clique numa linha para abrir o detalhe do projeto e registrar o acompanhamento. O acompanhamento é gravado em <b>2027_CAPEX/capex2027_acompanhamento.json</b> (na pasta da planilha), para todos que usam a mesma pasta.</p>
+      <p class="nota">Clique numa linha para abrir o detalhe do projeto e registrar o acompanhamento. Os registros ficam em <b>2027_CAPEX/Registros JSON/capex2027_registros.json</b> (na pasta da planilha), para todos que usam a mesma pasta. O status vale para o mês atual.</p>
     </section>
   </div>
   </section>
@@ -132,12 +133,15 @@
 
 <div id="modal" class="modal" hidden><div id="modalCaixa" class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modalTitulo"></div></div>
 
+<dialog id="dlgRegistro" class="rj-dlg" aria-label="Registros de acompanhamento"></dialog>
+
 <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 
 <script src="assets/xlsx.full.min.js"></script>
 <script src="assets/pasta-conectada.js?v=2"></script>
-<script src="assets/gerador.js?v=25"></script>
-<script src="assets/abas.js?v=25"></script>
-<script src="assets/painel.js?v=25"></script>
+<script src="assets/registro-json.js?v=26"></script>
+<script src="assets/gerador.js?v=26"></script>
+<script src="assets/abas.js?v=26"></script>
+<script src="assets/painel.js?v=26"></script>
 </body>
 </html>

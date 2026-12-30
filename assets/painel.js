@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSAO = "v25";
+  const VERSAO = "v26";
   const ESCOPO = "capex_pred";
   const ARQ_ACOMP = "capex2027_acompanhamento.json";
   const LIMITE_ATENCAO = 1e6;
@@ -203,6 +203,32 @@
     : null;
   if (pasta) pasta.aoAvisar = aviso;
 
+  // ---------- Registros de acompanhamento (skill registro-json) ----------
+  // Um histórico por linha (SAC + Descrição Sup.): etapa, texto, data e hora. Só cresce; várias pessoas gravam no mesmo arquivo.
+  // Fica em 2027_CAPEX/Registros JSON/, na pasta da planilha, qualquer que seja a pasta conectada.
+  const ARQ_REG = "capex2027_registros.json";
+  const mesHoje = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+  const reg = typeof criaRegistro === "function" ? criaRegistro({
+    pasta: () => (pasta && pasta.handleAtual ? { pastaAtual: pasta.handleAtual, lerJson: pasta.lerJson, atualizarJson: pasta.atualizarJson } : null),
+    arquivo: () => (E.dirAcomp ? E.dirAcomp + "/" : "") + "Registros JSON/" + ARQ_REG,
+    categorias: ["Contratação", "Projeto de engenharia", "Licença", "Desapropriação", "Execução", "Pendência"],
+    rotuloCategoria: "Etapa",
+    placeholder: "Ex.: contrato assinado em 10/01; ordem de início prevista para fevereiro.",
+    rotuloValor: "RF do ano",
+    migrar: () => migradosDoAcomp(),
+    embutido: () => (window.CapexPacote && window.CapexPacote.gerado ? window.CapexPacote.registros || {} : null),
+  }) : null;
+  // O acompanhamento de texto único (até a v25) entra como o primeiro registro de cada linha.
+  function migradosDoAcomp() {
+    const d = {};
+    for (const r of E.linhas || []) {
+      const a = acompDe(r).a;
+      if (!a || !a.texto || !a.atualizado) continue;
+      d[r.chaveAcomp] = { nome: r.sac + " · " + descLinha(r), grupo: r.sup || "", hist: [{ em: a.atualizado, txt: a.texto }] };
+    }
+    return d;
+  }
+
   function escolheArquivoPadrao(lista) {
     const cand = lista.filter((a) => /capex/i.test(a.nome));
     const base = cand.length ? cand : lista;
@@ -337,6 +363,7 @@
     } else {
       try { E.acomp = acompLocal(); } catch (e) { E.acomp = {}; }
     }
+    if (reg) await reg.carregar();
     atualizaStatusGravacao();
     aplicaSituacao();
     if (E.linhas.length) render();
@@ -345,8 +372,9 @@
   function atualizaStatusGravacao() {
     const el = $("#statusGravacao");
     el.classList.remove("alerta");
-    if (pasta && pasta.handleAtual) el.textContent = "Acompanhamento gravado em “" + (E.pastaAcomp || E.pastaNome || "") + "/" + ARQ_ACOMP + "”";
-    else el.textContent = PAC ? "Cópia gerada: o acompanhamento que você escrever fica só neste navegador" : "Acompanhamento salvo só neste navegador (conecte a pasta para compartilhar)";
+    if (PAC) el.textContent = "Cópia gerada: registros somente leitura";
+    else if (pasta && pasta.handleAtual) el.textContent = "Registros em “" + (E.pastaAcomp || E.pastaNome || "") + "/Registros JSON/" + ARQ_REG + "”";
+    else el.textContent = "Conecte a pasta para registrar o acompanhamento";
   }
 
   // ---------- Carregar base ----------
@@ -710,10 +738,9 @@
     }).join("") + "</tr>";
     if ($("#colunasRF .multi-painel").hidden) montaColunasRF();
     $("#tabela tbody").innerHTML = L.map((r) => {
-      const temAcomp = (acompDe(r).a || {}).texto;
       const cels = COLS.map(([k, , t]) => {
         if (k === "sup") return `<td>${seloSup(r)}<div class="sub">${esc(blocoCurto(r.bloco))}</div></td>`;
-        if (k === "sac") return `<td class="proj"><b>${esc(r.sac)}</b>${temAcomp ? ' <span class="marca-acomp" title="Tem acompanhamento">✎</span>' : ""}<div>${esc(descLinha(r))}</div></td>`;
+        if (k === "sac") return `<td class="proj"><b>${esc(r.sac)}</b> ${reg ? reg.chip(r.chaveAcomp, mesHoje()) : ""}<div>${esc(descLinha(r))}</div></td>`;
         if (k === "focal") return `<td title="${esc(r.focal)}">${esc(nomeCurto(r.focal))}</td>`;
         if (k === "prior") return `<td>${/^grp/i.test(r.prior) ? `<span class="selo prior">${esc(r.prior)}</span>` : esc(r.prior)}</td>`;
         if (t === "n") return `<td class="num${r[k] < -0.5 ? " neg" : ""}" title="${esc(fmtBRL.format(r[k]))}">${fmtNum.format(r[k])}</td>`;
@@ -759,18 +786,34 @@
           ["macro", E.nomeCol.macro || "Tipo macro"], ["aegea", "Tipo AEGEA"], ["cesta", "Cesta do projeto"], ["resp", "Responsabilidade PEP"],
           ["grupo", "Grupo classificação"], ["categoria", "Categoria"]].filter(([k]) => t.has(k)).map(([k, n]) => campo(n, r[k])).join("")}
       </div>
-      <h4>Acompanhamento</h4>
+      <h4>Registros de acompanhamento</h4>
+      ${regResumo(r)}
       ${ac.antigoDoSac ? `<div class="nota-legado">Comentário gravado antes para o SAC ${esc(r.sac)} inteiro (sem dizer a linha):
-        <q>${esc(ac.antigoDoSac.texto)}</q> <button type="button" class="link-volta" data-copiar-antigo>Copiar para esta linha</button></div>` : ""}
-      <textarea data-acomp="${esc(r.id)}" placeholder="Registre o andamento deste projeto…">${esc(a.texto || "")}</textarea>
+        <q>${esc(ac.antigoDoSac.texto)}</q></div>` : ""}
       <div class="m-rodape">
-        <span class="meta-acomp">${esc(meta)}</span>
+        <span class="nota">Status do mês: “Em andamento” se houver registro em ${esc(mesAbrevPt(mesHoje()))}; no mês seguinte volta a “Pendente”.</span>
         <span><button class="btn-limpar" type="button" data-fechar>Fechar</button>
-        <button class="btn-sec" type="button" data-salvar="${esc(r.id)}">Salvar acompanhamento</button></span>
+        <button class="btn-sec" type="button" data-registro="${esc(r.id)}">📝 Registrar / ver histórico</button></span>
       </div>`;
     $("#modal").hidden = false;
     document.body.classList.add("modal-aberto");
-    if (!manterFoco) $("#modalCaixa textarea").focus();
+    if (!manterFoco) { const b = $("#modalCaixa [data-registro]"); if (b) b.focus(); }
+  }
+  const MESES_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const mesAbrevPt = (ym) => MESES_PT[+ym.slice(5, 7) - 1] + "/" + ym.slice(0, 4);
+  function regResumo(r) {
+    if (!reg) return "";
+    const h = reg.hist(r.chaveAcomp), u = h[h.length - 1];
+    return `<div class="m-reg">${reg.chip(r.chaveAcomp, mesHoje())}
+      <span>${u ? `${h.length} registro${h.length === 1 ? "" : "s"} · último em ${esc(reg.dataHora(u.em))}${u.cat ? " · " + esc(u.cat) : ""}<q>${esc(u.txt)}</q>` : "Nenhum registro ainda."}</span></div>`;
+  }
+  function abrirRegistro(id) {
+    const r = E.linhas.find((x) => x.id === id);
+    if (!r || !reg) return;
+    reg.abrir($("#dlgRegistro"), {
+      id: r.chaveAcomp, titulo: r.sac + " · " + descLinha(r), grupo: r.sup || "", valor: r.rfAno,
+      subtitulo: `${esc(r.sup || "")} · ${esc(r.bloco || "")} · RF ${esc(E.ano)} <b>${esc(fmtBRL.format(r.rfAno))}</b>`,
+    }, mesHoje(), () => { renderTabela(); if (E.aberto === id) abrirModal(id, true); });
   }
   function campoSituacao(r, k, nome) {
     const atual = r[k] || "";
@@ -807,9 +850,7 @@
     aplicaSituacao();
     render();
     if (!$("#modal").hidden) {
-      const ta = $("#modalCaixa textarea"), rascunho = ta ? ta.value : null; // não perde o texto ainda não salvo
       abrirModal(id, true);
-      if (rascunho != null) $("#modalCaixa textarea").value = rascunho;
     }
   }
   const NOME_SIT = Object.fromEntries(PRONTIDAO);
@@ -819,32 +860,7 @@
     document.body.classList.remove("modal-aberto");
     E.aberto = null;
   }
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#modal").hidden) fecharModal(); });
-
-  async function salvarAcomp(id) {
-    const ta = document.querySelector(`textarea[data-acomp="${CSS.escape(id)}"]`);
-    if (!ta) return;
-    const texto = ta.value.trim();
-    const agora = new Date().toISOString();
-    const r = E.linhas.find((x) => x.id === id);
-    if (!r) return;
-    const chave = r.chaveAcomp;
-    const antigoDaLinha = acompDe(r).antigoDaLinha;
-    const altera = (d) => {
-      juntaAcomp(d, E.acompMigrar); // traz o que estava em outra pasta
-      d[chave] = { texto, atualizado: agora, sac: r.sac, descricao: r.desc || "", descricaoSup: r.descSup || undefined };
-      if (!texto) delete d[chave];
-      // O texto antigo (por SAC) era desta linha: passa a valer só a entrada da linha.
-      if (antigoDaLinha && chave !== r.chave) delete d[r.chave];
-    };
-    if (!(await gravaAcomp(altera))) return;
-    aplicaSituacao();
-    renderTabela();
-    if (E.aberto === id) {
-      const m = $("#modalCaixa .meta-acomp");
-      if (m) m.textContent = "Salvo · " + new Date(agora).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-    }
-  }
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#modal").hidden && !$("#dlgRegistro").open) fecharModal(); });
 
   // Grava no arquivo de acompanhamento da pasta (ou no navegador, sem pasta). Devolve true se gravou.
   async function gravaAcomp(altera, texto) {
@@ -879,8 +895,9 @@
     const cols = base.concat(valores, [["contratado", "Contratado"], ["projEng", "Projeto Engenharia"], ["desap", "Desapropriação"], ["lic", "Licenças"]],
       t.has("obs") ? [["obs", "Observações"]] : []);
     const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-    const linhas = [cols.map((c) => q(c[1])).join(";"), "Acompanhamento"].join(";");
-    const corpo = L.map((r) => cols.map(([k]) => (typeof r[k] === "number" ? r[k].toFixed(2).replace(".", ",") : q(r[k]))).concat(q((acompDe(r).a || {}).texto || "")).join(";"));
+    const linhas = [cols.map((c) => q(c[1])).join(";"), "Status " + mesAbrevPt(mesHoje()), "Etapa", "Último registro", "Histórico"].join(";");
+    const corpo = L.map((r) => cols.map(([k]) => (typeof r[k] === "number" ? r[k].toFixed(2).replace(".", ",") : q(r[k])))
+      .concat((reg ? reg.colunasExcel(r.chaveAcomp, mesHoje()) : ["", "", "", ""]).map(q)).join(";"));
     const blob = new Blob(["﻿" + [linhas].concat(corpo).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -952,14 +969,8 @@
     }
     const vs = ev.target.closest("[data-volta-sit]");
     if (vs) { const r = E.linhas.find((x) => x.id === vs.dataset.linha); if (r) salvarSituacao(r.id, vs.dataset.voltaSit, r.planilha[vs.dataset.voltaSit] || ""); return; }
-    if (ev.target.closest("[data-copiar-antigo]")) {
-      const r = E.linhas.find((x) => x.id === E.aberto), ta = $("#modalCaixa textarea");
-      const ant = r && acompDe(r).antigoDoSac;
-      if (ant && ta) { ta.value = ant.texto + (ta.value.trim() ? "\n" + ta.value : ""); ta.focus(); }
-      return;
-    }
-    const sv = ev.target.closest("[data-salvar]");
-    if (sv) { salvarAcomp(sv.dataset.salvar); return; }
+    const rg = ev.target.closest("[data-registro]");
+    if (rg) { abrirRegistro(rg.dataset.registro); return; }
     const th = ev.target.closest("#tabela th[data-ordem]");
     if (th) {
       const k = th.dataset.ordem;
@@ -1030,5 +1041,5 @@
   function carregaBuffer(buf, origem) {
     aplicaBase(lerPlanilha(buf, origem.nome), origem, buf);
   }
-  window.PainelCapex = { E, lerPlanilha, converterMatriz, carregaBuffer, recarregaAcomp: carregaAcompanhamento, versao: VERSAO };
+  window.PainelCapex = { E, reg, lerPlanilha, converterMatriz, carregaBuffer, recarregaAcomp: carregaAcompanhamento, versao: VERSAO };
 })();
